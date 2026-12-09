@@ -1058,7 +1058,13 @@ export class WorkerSystem {
   _removeResourceNodeIfDepleted(node) {
     if (!node || node.remaining > 0) return;
 
-    // Hapus dari indeks BuildingSystem agar petak bisa dipakai lagi secara logis.
+    // Delegasikan ke BuildingSystem agar node masuk antrian respawn (GDD Bagian 7).
+    if (this.buildingSystem && typeof this.buildingSystem.scheduleResourceRespawn === 'function') {
+      this.buildingSystem.scheduleResourceRespawn(node);
+      return;
+    }
+
+    // Fallback defensif (seharusnya tidak dipakai): hapus tanpa respawn.
     if (this.buildingSystem && this.buildingSystem.resourceTiles) {
       const idx = node.y * this.width + node.x;
       const mapped = this.buildingSystem.resourceTiles.get(idx);
@@ -1066,8 +1072,6 @@ export class WorkerSystem {
         this.buildingSystem.resourceTiles.delete(idx);
       }
     }
-
-    // Hapus dari array bersama (map.resources === buildingSystem.resources).
     const list = this.map.resources;
     if (Array.isArray(list)) {
       const i = list.findIndex((item) => item && item.id === node.id);

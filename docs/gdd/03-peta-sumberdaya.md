@@ -28,7 +28,7 @@ Ada lima jenis sumber daya:
 4. Besi.
 5. Emas.
 
-Sumber daya alam memiliki kapasitas terbatas. Contoh: satu pohon memiliki kapasitas 1.000 kayu. Jika kapasitasnya habis, objek sumber daya menghilang. Setelah masa tunggu, sumber daya muncul kembali di lokasi lain yang sesuai, bukan di lokasi semula.
+Sumber daya alam memiliki kapasitas terbatas. Contoh: satu pohon memiliki kapasitas 1.000 kayu. Jika kapasitasnya habis, objek sumber daya menghilang. Setelah masa tunggu, sumber daya muncul kembali di lokasi BERBEDA, tetapi masih di sekitar lokasi semula (beberapa petak saja, agar tetap dekat pondok yang mengerjakannya). Lokasi baru harus sesuai jenis sumber daya itu (pohon di area hutan; deposit batu/besi/emas di petak yang sesuai seperti saat pembuatan peta). Lokasi baru tidak boleh menimpa atau menyatu dengan bangunan, dan tidak boleh menimpa sumber daya lain.
 
 Waktu kemunculan kembali:
 - Pohon/kayu: 3 menit.
@@ -36,6 +36,6 @@ Waktu kemunculan kembali:
 - Emas: 10 menit.
 - Besi: 10 menit.
 
-Jika lokasi yang dipilih sudah ditempati atau tidak cocok, sistem mencari lokasi lain yang sesuai dan kosong.
+Jika tidak ada lokasi yang valid saat waktu tunggu selesai, sistem mencoba lagi secara berkala sampai menemukan lokasi kosong yang sesuai. Sumber daya yang habis tidak boleh hilang selamanya.
 
 Kapasitas selain contoh pohon belum ditentukan. Rawa tidak termasuk sumber daya dan tidak mengalami regenerasi.

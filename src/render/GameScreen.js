@@ -132,6 +132,10 @@ export class GameScreen {
     this._hudRefreshAcc = 0;
     if (this.workerSystem) {
       this.gameLoop.registerUpdate((dt) => {
+        // Respawn sumber daya (timer ringan, hanya antrian pending) - GDD Bagian 7.
+        if (this.buildingSystem && typeof this.buildingSystem.update === 'function') {
+          this.buildingSystem.update(dt);
+        }
         this.workerSystem.update(dt);
         this._requestRender();
         // Panel sumber daya berubah saat pengumpulan; throttle agar ringan di HP.

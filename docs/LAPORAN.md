@@ -1,27 +1,21 @@
 # Laporan Singkat
 
-## Yang dilakukan
-- Memperbarui GDD Bagian 13 (`docs/gdd/05-warga-penyimpanan.md`) dengan keputusan:
-  - Kapasitas total 99.999 gabungan semua jenis. Kastil 20% dibulatkan ke bawah; 80% sisanya dibagi rata ke gudang; sisa pembulatan masuk ke gudang pertama (total tepat 99.999).
-  - Pekerja menyetor ke gudang terdekat dari pondoknya; jika penuh ke gudang lain; kastil terakhir.
-  - Gudang hancur: seluruh isinya hilang (kelima jenis).
-  - Pembayaran (bangunan/pasukan) diambil dari kastil dulu, lalu dari gudang yang paling penuh.
-  - Catatan sementara: kapasitas dihitung ulang saat gudang dibangun/hancur; isi melebihi kapasitas baru tidak dibuang, setor baru ditolak sampai di bawah kapasitas.
-- Menambah sistem penyimpanan terpisah: `src/core/StorageSystem.js`.
-  - Setiap kastil/gudang punya isi per jenis dan kapasitas.
-  - Stok awal dimasukkan ke kastil.
-  - Kapasitas dihitung ulang saat gudang dibangun/hancur.
-  - Isi gudang yang hancur dihapus.
-  - `faction.resources` disinkronkan sebagai jumlah seluruh penyimpanan (untuk tampilan panel sumber daya).
-- Mengintegrasikan ke sistem inti:
-  - `src/core/GameSession.js`: membuat `StorageSystem`, mendaftarkan kastil awal, menyuntik ke `BuildingSystem`/`WorkerSystem`, dan merantai callback `onBuildingDestroyed`.
-  - `src/core/BuildingSystem.js`: cek bayar/potong biaya lewat `StorageSystem` (fallback lama jika tidak ada); saat bangunan penyimpanan ditempatkan, storage didaftarkan.
-  - `src/core/WorkerSystem.js`: cek gudang/penuh/total lewat `StorageSystem`; setor hasil kumpul/pertanian lewat aturan setor (asal = bangunan kerja). Aturan "tanpa gudang tidak mengumpulkan" tetap.
+## Tugas
+- Baca GDD Bagian 7 (`docs/gdd/03-peta-sumberdaya.md`) dan kode sumber daya terkait (`MapGenerator.js`, `WorkerSystem.js`, `BuildingSystem.js`, `GameScreen.js`, `gameConfig.js`).
+- Tambah aturan respawn sumber daya ke GDD.
+- Implementasi respawn sumber daya yang habis.
 
-## Asumsi sementara
-- Saat kapasitas turun (gudang hancur) dan isi total melebihi kapasitas baru, isi tidak dibuang; penyetoran baru ditolak sampai total di bawah kapasitas.
-- "Gudang pertama" untuk sisa pembulatan = gudang dengan urutan pendaftaran paling awal yang masih aktif.
-- Jika tidak ada gudang, kapasitas efektif yang terdaftar adalah kapasitas kastil (20%); pekerja tetap tidak mengumpulkan sesuai aturan yang sudah ada.
+## Perubahan GDD
+- `docs/gdd/03-peta-sumberdaya.md` (Bagian 7): sumber daya habis respawn setelah masa tunggu di lokasi BERBEDA tetapi masih sekitar lokasi semula (beberapa petak), dekat pondok terkait. Lokasi baru harus sesuai jenis medan, tidak boleh menimpa/menyatu dengan bangunan, dan tidak boleh menimpa sumber daya lain. Jika tidak ada lokasi valid, sistem coba lagi berkala; sumber daya tidak boleh hilang selamanya.
 
-## Tidak diubah
-- Tidak ada UI baru, tidak ada respawn sumber daya, tidak ada produksi warga/AI/pertempuran, dan tidak ada perubahan aturan lain di luar penyimpanan/biaya/setor.
+## Perubahan Kode
+- `src/config/gameConfig.js`: tambah `resourceRespawn` (nilai sementara, belum final) berisi `radiusTiles: 5` (radius acak sekitar lokasi semula) dan `retrySeconds: 5` (jeda coba ulang saat lokasi valid belum ada). Waktu tunggu respawn tetap pakai `resourceTypes.*.respawnSeconds` (pohon 180 dtk, batu 480 dtk, emas 600 dtk, besi 600 dtk) sesuai GDD.
+- `src/core/BuildingSystem.js`: tambah antrian `pendingResourceRespawns` (timer ringan, tanpa scan seluruh peta tiap tick), `scheduleResourceRespawn(node)` untuk menghapus node habis dari peta aktif lalu menjadwalkan respawn, dan `update(dt)` untuk menghitung mundur timer via tick GameLoop. Pemilihan lokasi baru acak dalam radius dari lokasi semula, bukan di lokasi semula; validasi: dalam peta, bukan bangunan/occupancy, bukan sumber daya lain, dan cocok jenis medan (kayu hanya hutan; deposit batu/besi/emas di petak walkable non-hutan, serta tidak di rawa/gunung sesuai batasan tugas).
+- `src/core/WorkerSystem.js`: saat node habis (`_removeResourceNodeIfDepleted`) sekarang mendelegasikan ke `BuildingSystem.scheduleResourceRespawn()` agar masuk antrian respawn (ada fallback defensif).
+- `src/render/GameScreen.js`: memanggil `buildingSystem.update(dt)` pada callback tick GameLoop (sebelum `workerSystem.update(dt)`) agar timer respawn berjalan.
+
+## Catatan
+- Tidak menambah produksi warga, AI, pertempuran, atau UI.
+- Pekerja pondok yang menunggu tetap menemukan sumber daya respawn lewat logika pencarian existing (`_findNearestResourceNode`).
+- Jika penempatan respawn gagal (area penuh/tidak cocok), entry tetap di pending dan dicoba lagi berkala (`retrySeconds`).
+- Pemeriksaan sintaks: `node --check` lulus untuk file JS yang diubah.

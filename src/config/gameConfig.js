@@ -695,6 +695,18 @@ export const GameConfig = {
   },
 
   // ============================================================
+  // RESPAWN SUMBER DAYA - GDD Bagian 7 (Usulan Pengujian)
+  // Waktu tunggu respawn per jenis ada di resourceTypes.respawnSeconds.
+  // ============================================================
+  resourceRespawn: {
+    // Radius acak (petak Chebyshev) dari lokasi semula untuk mencari lokasi baru.
+    // Nilai sementara untuk pengujian, belum final.
+    radiusTiles: 5,
+    // Jeda sebelum coba lagi jika tidak ada lokasi valid (detik). Sementara.
+    retrySeconds: 5
+  },
+
+  // ============================================================
   // GAME LOOP - GDD Bagian 21
   // ============================================================
   gameLoop: {

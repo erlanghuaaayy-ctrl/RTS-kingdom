@@ -56,6 +56,12 @@ export class BuildingSystem {
       }
     }
 
+    // Antrian respawn sumber daya yang habis (GDD Bagian 7).
+    // Timer ringan: hanya daftar ini yang diproses tiap tick, bukan seluruh peta.
+    this.pendingResourceRespawns = [];
+    this._resourceRespawnConfig = GameConfig.resourceRespawn || { radiusTiles: 5, retrySeconds: 5 };
+    this._nextResourceSeq = this._computeNextResourceSeq();
+
     this.swampTiles = this._collectTerrainTiles(TERRAIN_INDEX.swamp);
     this._initializeStartingBuildings();
   }
@@ -600,6 +606,222 @@ export class BuildingSystem {
       if (Number.isFinite(value) && value > 0) result[resource] = value;
     }
     return result;
+  }
+
+  // -------------------------------------------------------------------------
+  // Sumber daya: respawn (GDD Bagian 7)
+  // -------------------------------------------------------------------------
+
+  _computeNextResourceSeq() {
+    let maxSeq = 0;
+    const scan = (list) => {
+      if (!Array.isArray(list)) return;
+      for (const node of list) {
+        const id = node && node.id;
+        if (typeof id !== 'string') continue;
+        const n = Number(id.split('-').pop());
+        if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
+      }
+    };
+    scan(this.resources);
+    scan(this.pendingResourceRespawns);
+    return maxSeq;
+  }
+
+  /**
+   * Jadwalkan respawn untuk sumber daya yang habis, lalu hapus dari peta aktif.
+   * Dipanggil saat remaining mencapai 0.
+   */
+  scheduleResourceRespawn(node) {
+    if (!node) return;
+    if (node._respawnScheduled) return;
+    node._respawnScheduled = true;
+    // Hapus dulu dari struktur aktif (aman jika sudah terhapus).
+    this._removeResourceNode(node);
+
+    const def = GameConfig.resourceTypes[node.type];
+    const respawnSeconds = Number.isFinite(Number(node.respawnSeconds))
+      ? Number(node.respawnSeconds)
+      : (def ? Number(def.respawnSeconds) : 0);
+    const capacity = Number.isFinite(Number(node.capacity))
+      ? Number(node.capacity)
+      : (def ? Number(def.capacity) : 0);
+
+    if (!def || respawnSeconds <= 0 || capacity <= 0) {
+      // Defensif: jangan jadwalkan node tidak valid, tapi node sudah dihapus agar tidak macet.
+      return;
+    }
+
+    this.pendingResourceRespawns.push({
+      type: node.type,
+      resource: node.resource || def.resource,
+      capacity,
+      respawnSeconds,
+      originX: node.x,
+      originY: node.y,
+      timeLeft: respawnSeconds
+    });
+  }
+
+  /**
+   * Update timer respawn. Ringan: hanya memproses antrian pending, tanpa scan peta.
+   */
+  update(dt) {
+    const pending = this.pendingResourceRespawns;
+    if (!pending || pending.length === 0) return;
+
+    const retrySeconds = Math.max(0.5, Number(this._resourceRespawnConfig.retrySeconds) || 5);
+
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const entry = pending[i];
+      if (!entry) {
+        pending.splice(i, 1);
+        continue;
+      }
+
+      entry.timeLeft -= dt;
+      if (entry.timeLeft > 0) continue;
+
+      const placed = this._tryPlaceRespawnedResource(entry);
+      if (placed) {
+        // Hapus dari pending (swap-remove, urutan tidak penting).
+        pending[i] = pending[pending.length - 1];
+        pending.pop();
+      } else {
+        // Tidak ada lokasi valid sekarang: coba lagi berkala.
+        entry.timeLeft = retrySeconds;
+      }
+    }
+  }
+
+  _tryPlaceRespawnedResource(entry) {
+    const radius = Math.max(1, Math.floor(Number(this._resourceRespawnConfig.radiusTiles) || 5));
+    const originX = Math.round(entry.originX);
+    const originY = Math.round(entry.originY);
+
+    // Coba beberapa kandidat acak dalam radius (ringan, bukan scan seluruh peta).
+    const maxAttempts = Math.max(20, radius * radius * 4);
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const dx = this._randInt(-radius, radius);
+      const dy = this._randInt(-radius, radius);
+      const x = originX + dx;
+      const y = originY + dy;
+
+      // Harus berbeda dari lokasi semula (GDD Bagian 7).
+      if (x === originX && y === originY) continue;
+      if (!this._isValidResourceRespawnTile(entry.type, x, y)) continue;
+
+      this._spawnResourceNode(entry, x, y);
+      return true;
+    }
+
+    // Fallback deterministik kecil: cek semua petak dalam radius sebelum menyerah untuk siklus ini.
+    // Tetap terbatas radius, bukan seluruh peta.
+    for (let dy = -radius; dy <= radius; dy++) {
+      const y = originY + dy;
+      for (let dx = -radius; dx <= radius; dx++) {
+        const x = originX + dx;
+        if (x === originX && y === originY) continue;
+        if (!this._isValidResourceRespawnTile(entry.type, x, y)) continue;
+        this._spawnResourceNode(entry, x, y);
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  _isValidResourceRespawnTile(type, x, y) {
+    const index = this._index(x, y);
+    if (index < 0) return false;
+
+    // Tidak boleh di bawah/menimpa bangunan.
+    if (this.occupancy[index] !== -1) return false;
+
+    // Tidak boleh menimpa sumber daya lain.
+    if (this.resourceTiles.has(index)) return false;
+
+    const terrain = this.map.terrain[index];
+    if (terrain === undefined) return false;
+
+    // Kesesuaian jenis medan mengikuti aturan MapGenerator (GDD Bagian 7).
+    if (type === 'tree') {
+      // Kayu: hanya di petak hutan.
+      return terrain === TERRAIN_INDEX.forest;
+    }
+
+    // Deposit batu/besi/emas: petak bisa dilewati, bukan hutan.
+    // Jangan sentuh rawa/gunung kecuali GDD mengizinkan (rawa sengaja dikecualikan).
+    if (!TERRAIN_WALKABLE[terrain]) return false;
+    if (terrain === TERRAIN_INDEX.forest) return false;
+    if (terrain === TERRAIN_INDEX.swamp) return false;
+    if (terrain === TERRAIN_INDEX.mountain) return false;
+    if (terrain === TERRAIN_INDEX.rock_pile) return false;
+
+    return true;
+  }
+
+  _spawnResourceNode(entry, x, y) {
+    const index = this._index(x, y);
+    if (index < 0) return null;
+
+    this._nextResourceSeq += 1;
+    const node = {
+      id: `${entry.type}-${this._nextResourceSeq}`,
+      type: entry.type,
+      resource: entry.resource,
+      x,
+      y,
+      capacity: entry.capacity,
+      remaining: entry.capacity,
+      respawnSeconds: entry.respawnSeconds
+    };
+
+    this.resources.push(node);
+    this.resourceTiles.set(index, node);
+
+    // Jaga sinkronisasi jika map.resources adalah referensi berbeda (defensif).
+    if (Array.isArray(this.map.resources) && this.map.resources !== this.resources) {
+      this.map.resources.push(node);
+    }
+
+    return node;
+  }
+
+  _removeResourceNode(node) {
+    if (!node) return;
+
+    // Hapus dari indeks petak.
+    const index = this._index(node.x, node.y);
+    if (index >= 0) {
+      const mapped = this.resourceTiles.get(index);
+      if (!mapped || mapped.id === node.id) {
+        this.resourceTiles.delete(index);
+      }
+    } else {
+      // Fallback: cari berdasarkan id.
+      for (const [key, mapped] of this.resourceTiles.entries()) {
+        if (mapped && mapped.id === node.id) {
+          this.resourceTiles.delete(key);
+          break;
+        }
+      }
+    }
+
+    const removeFromList = (list) => {
+      if (!Array.isArray(list)) return;
+      const i = list.findIndex((item) => item && item.id === node.id);
+      if (i >= 0) list.splice(i, 1);
+    };
+
+    removeFromList(this.resources);
+    if (Array.isArray(this.map.resources) && this.map.resources !== this.resources) {
+      removeFromList(this.map.resources);
+    }
+  }
+
+  _randInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
   }
 
   // -------------------------------------------------------------------------
