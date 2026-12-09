@@ -52,14 +52,22 @@ Jika kastil hancur saat warga berada di dalam, warga tersebut ikut hilang/tewas.
 Total kapasitas penyimpanan gabungan adalah 99.999 untuk seluruh jenis sumber daya, bukan 99.999 untuk masing-masing jenis.
 
 Pembagian kapasitas:
-- Kastil menyimpan 20% dari total kapasitas.
+- Kastil menyimpan 20% dari total kapasitas (dibulatkan ke bawah).
 - Gudang-gudang menyimpan 80% sisanya.
+- Bagian gudang dibagi rata sesuai jumlah gudang. Sisa pembulatan dari pembagian rata masuk ke gudang pertama, sehingga total kapasitas (kastil + semua gudang) tepat 99.999.
 
-Bagian gudang dibagi rata sesuai jumlah gudang:
-- 1 gudang: mendapat seluruh bagian 80%.
-- 2 gudang: masing-masing mendapat setengah bagian 80%.
-- 3 gudang: masing-masing mendapat sepertiga bagian 80%.
+Aturan setor pekerja:
+- Pekerja menyetor ke gudang terdekat dari pondoknya.
+- Jika gudang tersebut penuh, setor ke gudang lain.
+- Jika semua gudang penuh, setor ke kastil terakhir.
 
-Jika satu gudang dihancurkan, seluruh isi yang tersimpan di gudang tersebut hilang. Isi kastil dan gudang lain tetap aman.
+Aturan gudang hancur:
+- Jika satu gudang dihancurkan, seluruh isinya hilang (kelima jenis sumber daya).
+- Isi kastil dan gudang lain tetap aman.
 
-Aturan pembulatan kapasitas agar jumlah akhirnya tepat 99.999 masih perlu ditentukan saat implementasi.
+Aturan pembayaran (bangunan, pasukan):
+- Biaya diambil dari kastil dulu.
+- Jika stok kastil tidak cukup untuk suatu jenis, sisanya diambil dari gudang yang paling penuh (berdasarkan total isi gudang).
+
+Catatan implementasi sementara:
+- Kapasitas dihitung ulang saat gudang dibangun atau hancur. Isi yang melebihi kapasitas baru tidak dibuang; penyetoran baru ditolak sampai total isi di bawah kapasitas.

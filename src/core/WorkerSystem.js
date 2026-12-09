@@ -272,14 +272,16 @@ export class WorkerSystem {
    * @param {Object} params.map - Peta dari MapGenerator.
    * @param {import('./BuildingSystem.js').BuildingSystem} params.buildingSystem
    * @param {Array} params.factions - Daftar faction (pemain + AI).
+   * @param {import('./StorageSystem.js').StorageSystem} [params.storageSystem]
    */
-  constructor({ map, buildingSystem, factions }) {
+  constructor({ map, buildingSystem, factions, storageSystem = null }) {
     if (!map || !buildingSystem || !Array.isArray(factions)) {
       throw new Error('WorkerSystem membutuhkan map, buildingSystem, dan factions.');
     }
 
     this.map = map;
     this.buildingSystem = buildingSystem;
+    this.storageSystem = storageSystem || null;
     this.factions = factions;
     this.factionById = new Map(factions.map((faction) => [faction.id, faction]));
 
@@ -750,10 +752,12 @@ export class WorkerSystem {
 
   _factionHasWarehouse(factionId) {
     // Gudang wajib ada agar pekerja bisa mengumpulkan (GDD Bagian 11).
+    if (this.storageSystem) return this.storageSystem.hasWarehouse(factionId);
     return this.buildingSystem.getBuildingCount(factionId, 'warehouse') > 0;
   }
 
   _getTotalStoredResources(factionId) {
+    if (this.storageSystem) return this.storageSystem.getTotalAll(factionId);
     const faction = this.factionById.get(factionId);
     if (!faction || !faction.resources) return 0;
     let total = 0;
@@ -764,17 +768,27 @@ export class WorkerSystem {
     return total;
   }
 
+  _isStorageFull(factionId) {
+    if (this.storageSystem) return this.storageSystem.isFull(factionId);
+    return this._getTotalStoredResources(factionId) >= TOTAL_STORAGE_CAP;
+  }
+
   /**
-   * Tambah sumber daya ke stok kerajaan. Total gabungan dibatasi 99.999.
-   * Kelebihan tidak ditambahkan.
+   * Tambah sumber daya ke penyimpanan kerajaan.
+   * Jika ada StorageSystem: setor ke gudang terdekat dari asal, lalu gudang
+   * lain, lalu kastil terakhir. Kelebihan tidak ditambahkan.
    */
-  _addResourcesToFaction(factionId, resourceKey, amount) {
+  _addResourcesToFaction(factionId, resourceKey, amount, originBuildingId = null) {
+    const requested = Math.floor(Number(amount) || 0);
+    if (requested <= 0) return 0;
+
+    if (this.storageSystem) {
+      return this.storageSystem.deposit(factionId, resourceKey, requested, originBuildingId);
+    }
+
     const faction = this.factionById.get(factionId);
     if (!faction || !faction.resources) return 0;
     if (!RESOURCE_KEYS.includes(resourceKey)) return 0;
-
-    const requested = Math.floor(Number(amount) || 0);
-    if (requested <= 0) return 0;
 
     const total = this._getTotalStoredResources(factionId);
     const remainingCapacity = Math.max(0, TOTAL_STORAGE_CAP - total);
@@ -796,13 +810,13 @@ export class WorkerSystem {
         worker.searchCooldown = SEARCH_RETRY_SECONDS;
         return;
       }
-      // Stok gabungan penuh (99.999): kelebihan tidak ditambahkan.
-      if (this._getTotalStoredResources(worker.factionId) >= TOTAL_STORAGE_CAP) {
+      // Stok penuh / di atas kapasitas: kelebihan tidak ditambahkan.
+      if (this._isStorageFull(worker.factionId)) {
         worker.farmTimer = FARM_PRODUCE_INTERVAL_SECONDS;
         return;
       }
       worker.farmTimer -= FARM_PRODUCE_INTERVAL_SECONDS;
-      this._addResourcesToFaction(worker.factionId, 'food', FARM_PRODUCE_AMOUNT);
+      this._addResourcesToFaction(worker.factionId, 'food', FARM_PRODUCE_AMOUNT, worker.jobBuildingId);
     }
   }
 
@@ -812,8 +826,8 @@ export class WorkerSystem {
       if (worker.searchCooldown > 0) return;
     }
 
-    // Stok gabungan penuh (99.999): jangan ambil sumber daya baru.
-    if (this._getTotalStoredResources(worker.factionId) >= TOTAL_STORAGE_CAP) {
+    // Stok penuh / di atas kapasitas: jangan ambil sumber daya baru.
+    if (this._isStorageFull(worker.factionId)) {
       worker.searchCooldown = SEARCH_RETRY_SECONDS;
       return;
     }
@@ -1129,10 +1143,15 @@ export class WorkerSystem {
       return;
     }
 
-    // Setor bawaan ke stok kerajaan (jika ada dan ada gudang).
+    // Setor bawaan ke penyimpanan (gudang terdekat dari pondok, lalu lain, kastil terakhir).
     if (worker.carrying && worker.carrying.amount > 0) {
       if (this._factionHasWarehouse(worker.factionId)) {
-        this._addResourcesToFaction(worker.factionId, worker.carrying.resource, worker.carrying.amount);
+        this._addResourcesToFaction(
+          worker.factionId,
+          worker.carrying.resource,
+          worker.carrying.amount,
+          building.id
+        );
       }
       // Dibawa sudah "diproses" (disetor atau terbuang jika tak ada gudang).
       worker.carrying = null;

@@ -1,25 +1,27 @@
-# Laporan
+# Laporan Singkat
 
-## Tugas
-Implementasi pengumpulan sumber daya oleh warga yang sudah bekerja (pondok + pertanian), sesuai GDD yang diminta.
+## Yang dilakukan
+- Memperbarui GDD Bagian 13 (`docs/gdd/05-warga-penyimpanan.md`) dengan keputusan:
+  - Kapasitas total 99.999 gabungan semua jenis. Kastil 20% dibulatkan ke bawah; 80% sisanya dibagi rata ke gudang; sisa pembulatan masuk ke gudang pertama (total tepat 99.999).
+  - Pekerja menyetor ke gudang terdekat dari pondoknya; jika penuh ke gudang lain; kastil terakhir.
+  - Gudang hancur: seluruh isinya hilang (kelima jenis).
+  - Pembayaran (bangunan/pasukan) diambil dari kastil dulu, lalu dari gudang yang paling penuh.
+  - Catatan sementara: kapasitas dihitung ulang saat gudang dibangun/hancur; isi melebihi kapasitas baru tidak dibuang, setor baru ditolak sampai di bawah kapasitas.
+- Menambah sistem penyimpanan terpisah: `src/core/StorageSystem.js`.
+  - Setiap kastil/gudang punya isi per jenis dan kapasitas.
+  - Stok awal dimasukkan ke kastil.
+  - Kapasitas dihitung ulang saat gudang dibangun/hancur.
+  - Isi gudang yang hancur dihapus.
+  - `faction.resources` disinkronkan sebagai jumlah seluruh penyimpanan (untuk tampilan panel sumber daya).
+- Mengintegrasikan ke sistem inti:
+  - `src/core/GameSession.js`: membuat `StorageSystem`, mendaftarkan kastil awal, menyuntik ke `BuildingSystem`/`WorkerSystem`, dan merantai callback `onBuildingDestroyed`.
+  - `src/core/BuildingSystem.js`: cek bayar/potong biaya lewat `StorageSystem` (fallback lama jika tidak ada); saat bangunan penyimpanan ditempatkan, storage didaftarkan.
+  - `src/core/WorkerSystem.js`: cek gudang/penuh/total lewat `StorageSystem`; setor hasil kumpul/pertanian lewat aturan setor (asal = bangunan kerja). Aturan "tanpa gudang tidak mengumpulkan" tetap.
 
-## Yang dikerjakan
-- **Pondok sumber daya (kayu/batu/emas/besi)**: pekerja yang sudah ditugaskan ke pondok mencari node sumber daya yang sesuai di dekat pondok, berjalan ke node, mengambil (durasi sementara), lalu kembali ke pondoknya. Saat tiba di pondok, bawaan disetor ke stok kerajaan dan pekerja mengulang siklus. Jika tidak ada sumber daya yang sesuai di dekatnya, pekerja menunggu lalu mencari lagi secara berkala.
-- **Pertanian**: pekerja tetap di tempat (tanpa berjalan) dan menghasilkan makanan secara berkala.
-- **Syarat gudang (GDD 11)**: tanpa gudang, pekerja tidak mengumpulkan/produksi. Jika gudang belum ada, pekerja tetap bisa berada di pos kerja tetapi menunggu.
-- **Batas stok gabungan**: total stok semua jenis sumber daya dibatasi 99.999 gabungan (`GameConfig.totalStorageCapacity`). Kelebihan tidak ditambahkan.
-- **Sumber daya alam berkurang/habis**: kapasitas node berkurang saat diambil. Jika habis, node dihapus dari peta/data (`remaining <= 0`, objek hilang). Pohon memakai kapasitas 1.000 (sesuai GDD/contoh); kapasitas ore tetap nilai sementara yang sudah ada di config.
-- **Panel HUD**: nilai sumber daya di panel atas diperbarui berkala saat game berjalan agar perubahan stok terlihat.
+## Asumsi sementara
+- Saat kapasitas turun (gudang hancur) dan isi total melebihi kapasitas baru, isi tidak dibuang; penyetoran baru ditolak sampai total di bawah kapasitas.
+- "Gudang pertama" untuk sisa pembulatan = gudang dengan urutan pendaftaran paling awal yang masih aktif.
+- Jika tidak ada gudang, kapasitas efektif yang terdaftar adalah kapasitas kastil (20%); pekerja tetap tidak mengumpulkan sesuai aturan yang sudah ada.
 
-## File yang diubah
-- `src/config/gameConfig.js` — tambah blok `resourceGathering` (jarak cari, jeda cari ulang, durasi ambil, jumlah bawaan, produksi pertanian, interval pertanian). Semua nilai sementara + komentar.
-- `src/core/WorkerSystem.js` — logika inti pengumpulan (state gerak/ambil/kembali pondok, produksi pertanian, cek gudang, cek stok penuh, pengurangan node sumber daya, setor ke stok kerajaan).
-- `src/render/GameScreen.js` — refresh HUD sumber daya berkala (throttle) saat loop berjalan.
-
-## Catatan / batasan sengaja
-- Tidak menambah pembagian kapasitas per gudang, tidak menghapus isi stok saat gudang hancur, tidak ada respawn sumber daya, tidak ada produksi warga/AI/pertempuran.
-- Angka pengumpulan/produksi adalah nilai sementara untuk pengujian (bisa diubah di `gameConfig.js`).
-- Jika stok penuh saat setor, kelebihan tidak ditambahkan (sesuai tugas).
-
-## Validasi
-- `node --check` lulus untuk `src/core/WorkerSystem.js`, `src/config/gameConfig.js`, `src/render/GameScreen.js`.
+## Tidak diubah
+- Tidak ada UI baru, tidak ada respawn sumber daya, tidak ada produksi warga/AI/pertempuran, dan tidak ada perubahan aturan lain di luar penyimpanan/biaya/setor.

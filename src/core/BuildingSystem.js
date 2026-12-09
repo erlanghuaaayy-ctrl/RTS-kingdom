@@ -14,7 +14,7 @@ const TERRAIN_INDEX = Object.fromEntries(
 const TERRAIN_WALKABLE = GameConfig.terrainTypes.map((terrain) => Boolean(terrain.walkable));
 
 export class BuildingSystem {
-  constructor({ map, factions, onBuildingDestroyed }) {
+  constructor({ map, factions, onBuildingDestroyed, storageSystem = null }) {
     if (!map || !Array.isArray(factions) || factions.length === 0) {
       throw new Error('BuildingSystem membutuhkan peta dan daftar kerajaan.');
     }
@@ -30,6 +30,8 @@ export class BuildingSystem {
 
     // Callback opsional agar sistem lain (mis. WorkerSystem) bisa bereaksi.
     this.onBuildingDestroyed = typeof onBuildingDestroyed === 'function' ? onBuildingDestroyed : null;
+    // Sistem penyimpanan opsional (gudang/kastil). Disuntikkan oleh GameSession.
+    this.storageSystem = storageSystem || null;
 
     // territory: indeks kerajaan, atau -1 untuk netral.
     this.territory = new Int16Array(this.width * this.height);
@@ -101,7 +103,9 @@ export class BuildingSystem {
 
   canAfford(factionId, cost) {
     const faction = this.getFaction(factionId);
-    return Boolean(faction && this._canAfford(faction, cost));
+    if (!faction) return false;
+    if (this.storageSystem) return this.storageSystem.canAfford(factionId, cost);
+    return this._canAfford(faction, cost);
   }
 
   getPlacementAnchor(typeId, tileX, tileY) {
@@ -266,6 +270,7 @@ export class BuildingSystem {
       status.anchor.height
     );
     this._registerBuilding(building);
+    if (this.storageSystem) this.storageSystem.onBuildingAdded(building);
 
     return { ok: true, building, cost: status.cost };
   }
@@ -551,6 +556,9 @@ export class BuildingSystem {
 
   _canAfford(faction, cost) {
     if (!cost) return true;
+    if (this.storageSystem && faction?.id) {
+      return this.storageSystem.canAfford(faction.id, cost);
+    }
     for (const [resource, amount] of Object.entries(cost)) {
       if (!amount) continue;
       if ((faction.resources?.[resource] || 0) < amount) return false;
@@ -559,7 +567,12 @@ export class BuildingSystem {
   }
 
   _spend(faction, cost) {
-    if (!cost || !faction.resources) return;
+    if (!cost) return;
+    if (this.storageSystem && faction?.id) {
+      this.storageSystem.spend(faction.id, cost);
+      return;
+    }
+    if (!faction.resources) return;
     for (const [resource, amount] of Object.entries(cost)) {
       if (!amount) continue;
       faction.resources[resource] = Math.max(

@@ -701,7 +701,7 @@ export const GameConfig = {
     // Tick per detik (fixed timestep). Nilai sementara untuk pengujian.
     ticksPerSecond: 20,
     // Tampilkan penghitung tick di layar (debug).
-    showTickCounter: false
+    showTickCounter: true
   },
 
   // ============================================================

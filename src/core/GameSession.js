@@ -5,6 +5,7 @@
  */
 import { GameConfig } from '../config/gameConfig.js';
 import { BuildingSystem } from './BuildingSystem.js';
+import { StorageSystem } from './StorageSystem.js';
 import { WorkerSystem } from './WorkerSystem.js';
 import { generateGameMap } from './MapGenerator.js';
 
@@ -48,9 +49,29 @@ export function createGameSession(setup) {
   // Kastil awal didaftarkan sebagai bangunan yang mengklaim wilayah.
   const buildingSystem = new BuildingSystem({ map, factions });
 
+  // Sistem penyimpanan per kerajaan (kastil + gudang).
+  const storageSystem = new StorageSystem({ factions, buildingSystem });
+  buildingSystem.storageSystem = storageSystem;
+
+  // Daftarkan kastil awal dan masukkan stok awal ke kastil.
+  for (const faction of factions) {
+    const castle = buildingSystem.buildings.find(
+      (b) => b.ownerId === faction.id && b.typeId === 'castle' && !b.isRuin
+    );
+    if (castle) {
+      storageSystem.registerBuilding(castle, { initialContents: faction.resources });
+    } else {
+      // Defensif: tetap sinkronkan resource agregat.
+      storageSystem.syncFactionResources(faction.id);
+    }
+  }
+
   // Sistem warga/pekerja. Callback dipasang setelah WorkerSystem dibuat.
-  const workerSystem = new WorkerSystem({ map, buildingSystem, factions });
-  buildingSystem.onBuildingDestroyed = (buildingId) => workerSystem.onBuildingDestroyed(buildingId);
+  const workerSystem = new WorkerSystem({ map, buildingSystem, factions, storageSystem });
+  buildingSystem.onBuildingDestroyed = (buildingId) => {
+    storageSystem.onBuildingDestroyed(buildingId);
+    workerSystem.onBuildingDestroyed(buildingId);
+  };
 
   return {
     setup,
@@ -59,6 +80,7 @@ export function createGameSession(setup) {
     ai: aiFactions,
     map,
     buildingSystem,
+    storageSystem,
     workerSystem
   };
 }
