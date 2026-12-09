@@ -5,6 +5,7 @@
  */
 import { GameConfig } from '../config/gameConfig.js';
 import { BuildingSystem } from './BuildingSystem.js';
+import { WorkerSystem } from './WorkerSystem.js';
 import { generateGameMap } from './MapGenerator.js';
 
 export function createGameSession(setup) {
@@ -47,13 +48,18 @@ export function createGameSession(setup) {
   // Kastil awal didaftarkan sebagai bangunan yang mengklaim wilayah.
   const buildingSystem = new BuildingSystem({ map, factions });
 
+  // Sistem warga/pekerja. Callback dipasang setelah WorkerSystem dibuat.
+  const workerSystem = new WorkerSystem({ map, buildingSystem, factions });
+  buildingSystem.onBuildingDestroyed = (buildingId) => workerSystem.onBuildingDestroyed(buildingId);
+
   return {
     setup,
     factions,
     player: playerFaction,
     ai: aiFactions,
     map,
-    buildingSystem
+    buildingSystem,
+    workerSystem
   };
 }
 

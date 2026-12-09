@@ -663,6 +663,14 @@ export const GameConfig = {
   },
 
   // ============================================================
+  // WORKER SETTINGS - GDD Bagian 11, 6, 10
+  // ============================================================
+  worker: {
+    // Kecepatan warga dasar (tile per detik). Nilai sementara.
+    speedTilesPerSecond: 2.0
+  },
+
+  // ============================================================
   // GAME LOOP - GDD Bagian 21
   // ============================================================
   gameLoop: {

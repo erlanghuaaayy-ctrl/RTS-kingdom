@@ -14,7 +14,7 @@ const TERRAIN_INDEX = Object.fromEntries(
 const TERRAIN_WALKABLE = GameConfig.terrainTypes.map((terrain) => Boolean(terrain.walkable));
 
 export class BuildingSystem {
-  constructor({ map, factions }) {
+  constructor({ map, factions, onBuildingDestroyed }) {
     if (!map || !Array.isArray(factions) || factions.length === 0) {
       throw new Error('BuildingSystem membutuhkan peta dan daftar kerajaan.');
     }
@@ -27,6 +27,9 @@ export class BuildingSystem {
     this.buildingTypes = new Map(GameConfig.buildings.map((type) => [type.id, type]));
     this.factionById = new Map(factions.map((faction) => [faction.id, faction]));
     this.factionIndexById = new Map(factions.map((faction, index) => [faction.id, index]));
+
+    // Callback opsional agar sistem lain (mis. WorkerSystem) bisa bereaksi.
+    this.onBuildingDestroyed = typeof onBuildingDestroyed === 'function' ? onBuildingDestroyed : null;
 
     // territory: indeks kerajaan, atau -1 untuk netral.
     this.territory = new Int16Array(this.width * this.height);
@@ -287,11 +290,13 @@ export class BuildingSystem {
       building.ruinedFromOwnerId = building.ownerId;
       building.ownerId = null;
       building.hp = 0;
+      if (this.onBuildingDestroyed) this.onBuildingDestroyed(building.id);
       return { ok: true, ruin: true, building };
     }
 
     this._clearOccupancy(building);
     this._unlinkBuilding(building);
+    if (this.onBuildingDestroyed) this.onBuildingDestroyed(building.id);
     return { ok: true, ruin: false, building };
   }
 

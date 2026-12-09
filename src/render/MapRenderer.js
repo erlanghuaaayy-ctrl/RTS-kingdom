@@ -15,11 +15,12 @@ const BUILDING_TYPES = new Map(GameConfig.buildings.map((type) => [type.id, type
 const KINGDOMS_BY_ID = new Map(GameConfig.kingdoms.map((kingdom) => [kingdom.id, kingdom]));
 
 export class MapRenderer {
-  constructor(canvas, { map, buildingSystem, factions }) {
+  constructor(canvas, { map, buildingSystem, factions, workerSystem }) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.map = map;
     this.buildingSystem = buildingSystem;
+    this.workerSystem = workerSystem;
     this.factions = Array.isArray(factions) ? factions : [];
     this.factionById = new Map(this.factions.map((faction) => [faction.id, faction]));
     this.tileSize = map.tileSize || GameConfig.tileSize;
@@ -316,17 +317,23 @@ export class MapRenderer {
     const tile = this.tileSize;
     const margin = tile * 4;
 
-    for (const spawn of this.map.spawns) {
-      for (const worker of spawn.workers) {
-        const wx = worker.x * tile;
-        const wy = worker.y * tile;
+    if (!this.workerSystem) return;
+
+    for (const faction of this.factions) {
+      const workers = this.workerSystem.getWorkers(faction.id);
+      if (!workers || workers.length === 0) continue;
+
+      for (const worker of workers) {
+        // Gunakan posisi visual (px, py) untuk interpolasi halus
+        const wx = worker.px * tile;
+        const wy = worker.py * tile;
         if (
           wx + tile >= view.left - margin &&
           wx <= view.right + margin &&
           wy + tile >= view.top - margin &&
           wy <= view.bottom + margin
         ) {
-          drawWorker(ctx, spawn.color, wx, wy, tile);
+          drawWorker(ctx, faction.color, wx, wy, tile);
         }
       }
     }

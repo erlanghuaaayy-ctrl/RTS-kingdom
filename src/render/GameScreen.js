@@ -72,10 +72,11 @@ export class GameScreen {
 
   mount() {
     this.session = createGameSession(this.setup);
-    const { map, player, factions, buildingSystem } = this.session;
+    const { map, player, factions, buildingSystem, workerSystem } = this.session;
     this.map = map;
     this.player = player;
     this.buildingSystem = buildingSystem;
+    this.workerSystem = workerSystem;
 
     this.root.innerHTML = '';
     this.root.className = 'app';
@@ -93,7 +94,8 @@ export class GameScreen {
     this.renderer = new MapRenderer(this.canvas, {
       map,
       factions,
-      buildingSystem
+      buildingSystem,
+      workerSystem
     });
     this.camera = new Camera({
       worldWidth: map.width * map.tileSize,
@@ -124,6 +126,15 @@ export class GameScreen {
     // Initialize and start game loop
     this.gameLoop = createGameLoop();
     this.gameLoop.registerUpdate((dt) => this._onGameTick(dt));
+    // Register worker system update. Warga bergerak tiap tick, jadi peta
+    // perlu digambar ulang; tanpa ini posisi warga hanya terlihat berubah
+    // saat ada interaksi lain yang memicu render.
+    if (this.workerSystem) {
+      this.gameLoop.registerUpdate((dt) => {
+        this.workerSystem.update(dt);
+        this._requestRender();
+      });
+    }
     this.gameLoop.start();
 
     // Setup tick counter display
@@ -160,6 +171,7 @@ export class GameScreen {
     this.controller = null;
     this.renderer = null;
     this.camera = null;
+    this.workerSystem = null;
     this.session = null;
     this.root.innerHTML = '';
   }
