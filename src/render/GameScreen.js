@@ -61,6 +61,7 @@ export class GameScreen {
 
     this.selectedBuildingType = null;
     this.selectedRuinId = null;
+    this.selectedCastleId = null;
     this.preview = null;
     this.buildPanelOpen = false;
     this.buildButtons = new Map();
@@ -72,11 +73,19 @@ export class GameScreen {
 
   mount() {
     this.session = createGameSession(this.setup);
-    const { map, player, factions, buildingSystem, workerSystem } = this.session;
+    const {
+      map,
+      player,
+      factions,
+      buildingSystem,
+      workerSystem,
+      citizenProductionSystem
+    } = this.session;
     this.map = map;
     this.player = player;
     this.buildingSystem = buildingSystem;
     this.workerSystem = workerSystem;
+    this.citizenProductionSystem = citizenProductionSystem;
 
     this.root.innerHTML = '';
     this.root.className = 'app';
@@ -136,9 +145,12 @@ export class GameScreen {
         if (this.buildingSystem && typeof this.buildingSystem.update === 'function') {
           this.buildingSystem.update(dt);
         }
+        if (this.citizenProductionSystem) {
+          this.citizenProductionSystem.update(dt);
+        }
         this.workerSystem.update(dt);
         this._requestRender();
-        // Panel sumber daya berubah saat pengumpulan; throttle agar ringan di HP.
+        // Sumber daya/populasi/progres berubah saat tick; throttle agar ringan di HP.
         this._hudRefreshAcc += dt;
         if (this._hudRefreshAcc >= 0.25) {
           this._hudRefreshAcc = 0;
@@ -183,6 +195,7 @@ export class GameScreen {
     this.renderer = null;
     this.camera = null;
     this.workerSystem = null;
+    this.citizenProductionSystem = null;
     this.session = null;
     this.root.innerHTML = '';
   }
@@ -277,6 +290,33 @@ export class GameScreen {
         <button type="button" class="build-close-button" id="btn-close-ruin" aria-label="Tutup panel reruntuhan">✕</button>
       </div>
 
+      <section class="castle-panel" id="castle-panel" aria-label="Panel kastil" hidden>
+        <div class="castle-panel-head">
+          <div>
+            <div class="castle-panel-title">🏰 Kastil</div>
+            <div class="castle-panel-sub" id="castle-panel-sub"></div>
+          </div>
+          <button type="button" class="build-close-button" id="btn-close-castle" aria-label="Tutup panel kastil">✕</button>
+        </div>
+        <div class="castle-panel-body">
+          <button type="button" class="castle-train-button" id="btn-train-worker">Warga</button>
+          <div class="castle-queue-info">
+            <span class="castle-queue-count" id="castle-queue-count">Antrean 0 / 5</span>
+            <div
+              class="castle-progress"
+              id="castle-progress"
+              role="progressbar"
+              aria-label="Progres produksi warga"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <span class="castle-progress-fill" id="castle-progress-fill"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <div class="game-toast" id="game-toast" role="status" aria-live="polite" hidden></div>
 
       <div class="game-control-hint" aria-hidden="true">
@@ -343,6 +383,13 @@ export class GameScreen {
     this.page.querySelector('#btn-repair-ruin').addEventListener('click', () => {
       this._repairSelectedRuin();
     });
+    this.page.querySelector('#btn-close-castle').addEventListener('click', () => {
+      this._hideCastlePanel();
+      this._requestRender();
+    });
+    this.page.querySelector('#btn-train-worker').addEventListener('click', () => {
+      this._trainCitizen();
+    });
   }
 
   _setBuildPanelOpen(open) {
@@ -351,7 +398,10 @@ export class GameScreen {
     if (open && this.selectedBuildingType) {
       this._cancelPlacement();
     }
-    if (open) this._hideRuinBar();
+    if (open) {
+      this._hideRuinBar();
+      this._hideCastlePanel();
+    }
 
     const panel = this.page?.querySelector('#build-panel');
     const toggle = this.page?.querySelector('#btn-open-build');
@@ -405,6 +455,7 @@ export class GameScreen {
     this.selectedRuinId = null;
     this.preview = null;
     this._hideRuinBar();
+    this._hideCastlePanel();
     this._setBuildPanelOpen(false);
     this._updatePlacementBar();
     this._refreshBuildPanel();
@@ -477,7 +528,7 @@ export class GameScreen {
       return;
     }
 
-    this._selectRuinAt(tileX, tileY);
+    this._selectBuildingAt(tileX, tileY);
   }
 
   _tryPlaceAt(tileX, tileY) {
@@ -548,20 +599,105 @@ export class GameScreen {
     this._requestRender();
   }
 
-  _selectRuinAt(tileX, tileY) {
+  _selectBuildingAt(tileX, tileY) {
     const building = this.buildingSystem.getBuildingAtTile(tileX, tileY);
+
+    if (
+      building &&
+      !building.isRuin &&
+      building.typeId === 'castle' &&
+      building.ownerId === this.player.id
+    ) {
+      this._hideRuinBar();
+      this.preview = null;
+      this._showCastlePanel(building);
+      this._requestRender();
+      return;
+    }
+
     if (building && building.isRuin) {
       const status = this.buildingSystem.getRepairStatus(building.id, this.player.id);
       this.selectedRuinId = building.id;
       this.preview = null;
+      this._hideCastlePanel();
       this._showRuinBar(building, status);
       this._requestRender();
       return;
     }
 
     this._hideRuinBar();
+    this._hideCastlePanel();
     this.preview = null;
     this._requestRender();
+  }
+
+  _showCastlePanel(building) {
+    if (!this.page) return;
+
+    const panel = this.page.querySelector('#castle-panel');
+    if (!panel) return;
+
+    this.selectedCastleId = building.id;
+    panel.hidden = false;
+    this._refreshCastlePanel();
+  }
+
+  _hideCastlePanel() {
+    this.selectedCastleId = null;
+    const panel = this.page?.querySelector('#castle-panel');
+    if (panel) panel.hidden = true;
+  }
+
+  _refreshCastlePanel() {
+    if (!this.page || !this.citizenProductionSystem) return;
+    if (this.selectedCastleId == null) return;
+
+    const panel = this.page.querySelector('#castle-panel');
+    if (!panel || panel.hidden) return;
+
+    const castle = this.buildingSystem.getBuildingById(this.selectedCastleId);
+    if (
+      !castle ||
+      castle.isRuin ||
+      castle.typeId !== 'castle' ||
+      castle.ownerId !== this.player.id
+    ) {
+      this._hideCastlePanel();
+      return;
+    }
+
+    const queueLength = this.citizenProductionSystem.getQueueLength(this.player.id);
+    const progress = this.citizenProductionSystem.getProgress(this.player.id);
+    const maxQueue = Math.max(1, Number(GameConfig.citizenQueueMax) || 5);
+    const cost = Number(GameConfig.citizenCost?.food) || 30;
+    const seconds = Number(GameConfig.productionTimes?.citizen) || 10;
+    const percent = Math.round(Math.min(1, Math.max(0, progress)) * 100);
+
+    const sub = this.page.querySelector('#castle-panel-sub');
+    if (sub) sub.textContent = `Warga · ${cost} makanan · ${seconds} detik`;
+
+    const count = this.page.querySelector('#castle-queue-count');
+    if (count) count.textContent = `Antrean ${queueLength} / ${maxQueue}`;
+
+    const bar = this.page.querySelector('#castle-progress');
+    if (bar) bar.setAttribute('aria-valuenow', String(percent));
+
+    const fill = this.page.querySelector('#castle-progress-fill');
+    if (fill) fill.style.width = `${percent}%`;
+  }
+
+  _trainCitizen() {
+    if (!this.citizenProductionSystem) return;
+
+    const result = this.citizenProductionSystem.enqueue(this.player.id);
+    if (!result.ok) {
+      this._toast(citizenReasonText(result.reason));
+      return;
+    }
+
+    this._refreshHud();
+    this._refreshCastlePanel();
+    this._toast('Warga masuk antrean.');
   }
 
   _showRuinBar(building, status) {
@@ -633,6 +769,8 @@ export class GameScreen {
     if (pop) {
       pop.textContent = `${this.player.population} / ${this.player.populationCap}`;
     }
+
+    this._refreshCastlePanel();
   }
 
   _formatCost(cost) {
@@ -758,6 +896,24 @@ function reasonText(reason, info = {}) {
       return 'Bangunan tidak ditemukan.';
     default:
       return 'Tidak dapat dilakukan di lokasi ini.';
+  }
+}
+
+function citizenReasonText(reason) {
+  const cost = Number(GameConfig.citizenCost?.food) || 30;
+  const maxQueue = Math.max(1, Number(GameConfig.citizenQueueMax) || 5);
+
+  switch (reason) {
+    case 'population_cap':
+      return 'Batas populasi tercapai (termasuk antrean).';
+    case 'queue_full':
+      return `Antrean warga penuh (maksimal ${maxQueue}).`;
+    case 'insufficient_food':
+      return `Makanan tidak cukup (butuh ${cost}).`;
+    case 'no_castle':
+      return 'Kastil tidak ditemukan.';
+    default:
+      return 'Warga belum dapat dipesan.';
   }
 }
 

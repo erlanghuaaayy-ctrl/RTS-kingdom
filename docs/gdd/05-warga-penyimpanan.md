@@ -21,6 +21,13 @@ Contoh nilai awal yang masih perlu diuji:
 - Waktu menghasilkan satu warga: 10 detik.
 - Biaya satu warga: 30 makanan.
 
+Nilai sementara implementasi produksi warga:
+- Waktu produksi 10 detik dan biaya 30 makanan.
+- Biaya dibayar saat warga masuk antrean: kastil dulu, lalu gudang yang paling penuh.
+- Antrean maksimal 5 warga dan diproses satu per satu.
+- Warga yang masih antre ikut dihitung dalam batas populasi.
+- Warga baru muncul dekat titik kemunculan warga di kastil.
+
 Warga otomatis mencari tempat kerja yang masih kosong:
 - Satu pekerja untuk setiap pondok sumber daya.
 - Satu pekerja untuk setiap pertanian.

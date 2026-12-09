@@ -329,14 +329,17 @@ export const GameConfig = {
   // PRODUCTION TIMES - GDD Bagian 11 & 14 (Usulan)
   // ============================================================
   productionTimes: {
-    citizen: 10, // detik
+    citizen: 10, // detik (sementara, GDD Bagian 11)
     archer: 8,
     swordsman: 10,
     cavalry: 12,
     specialUnit: 40
   },
 
-  citizenCost: { food: 30 },
+  citizenCost: { food: 30 }, // biaya per warga (sementara, GDD Bagian 11)
+
+  // Antrean produksi warga di kastil (nilai sementara, GDD Bagian 11).
+  citizenQueueMax: 5,
 
   // ============================================================
   // TERRAIN SPEED MULTIPLIERS - GDD Bagian 19
@@ -713,7 +716,7 @@ export const GameConfig = {
     // Tick per detik (fixed timestep). Nilai sementara untuk pengujian.
     ticksPerSecond: 20,
     // Tampilkan penghitung tick di layar (debug).
-    showTickCounter: true
+    showTickCounter: false
   },
 
   // ============================================================

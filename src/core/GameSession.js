@@ -7,6 +7,7 @@ import { GameConfig } from '../config/gameConfig.js';
 import { BuildingSystem } from './BuildingSystem.js';
 import { StorageSystem } from './StorageSystem.js';
 import { WorkerSystem } from './WorkerSystem.js';
+import { CitizenProductionSystem } from './CitizenProductionSystem.js';
 import { generateGameMap } from './MapGenerator.js';
 
 export function createGameSession(setup) {
@@ -73,6 +74,14 @@ export function createGameSession(setup) {
     workerSystem.onBuildingDestroyed(buildingId);
   };
 
+  // Produksi warga di kastil (antrean, biaya, dan waktu dari config).
+  const citizenProductionSystem = new CitizenProductionSystem({
+    factions,
+    buildingSystem,
+    workerSystem,
+    storageSystem
+  });
+
   return {
     setup,
     factions,
@@ -81,7 +90,8 @@ export function createGameSession(setup) {
     map,
     buildingSystem,
     storageSystem,
-    workerSystem
+    workerSystem,
+    citizenProductionSystem
   };
 }
 

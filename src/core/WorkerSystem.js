@@ -410,7 +410,8 @@ export class WorkerSystem {
     return this.allWorkers.some(
       (worker) =>
         worker.jobBuildingId === buildingId &&
-        (worker.state === WORKER_STATE.MOVING_TO_JOB || worker.state === WORKER_STATE.WORKING)
+        worker.state !== WORKER_STATE.IDLE &&
+        worker.state !== WORKER_STATE.RETURNING_TO_CASTLE
     );
   }
 
@@ -1235,8 +1236,8 @@ export class WorkerSystem {
     for (const worker of this.allWorkers) {
       if (worker.jobBuildingId !== buildingId) continue;
       if (
-        worker.state === WORKER_STATE.MOVING_TO_JOB ||
-        worker.state === WORKER_STATE.WORKING
+        worker.state !== WORKER_STATE.IDLE &&
+        worker.state !== WORKER_STATE.RETURNING_TO_CASTLE
       ) {
         this._startReturningToCastle(worker);
       }
