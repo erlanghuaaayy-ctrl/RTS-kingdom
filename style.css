@@ -1641,3 +1641,24 @@ body.game-active #app {
   }
 }
 
+/* ============================================================
+   TICK COUNTER (DEBUG)
+   ============================================================ */
+.tick-counter {
+  position: absolute;
+  right: calc(10px + env(safe-area-inset-right));
+  top: calc(8px + env(safe-area-inset-top));
+  z-index: 15;
+  pointer-events: none;
+  font-family: 'Source Sans 3', monospace;
+  font-size: 0.65rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-bright);
+  background: rgba(12, 16, 13, 0.85);
+  border: 1px solid rgba(212, 168, 75, 0.35);
+  border-radius: 4px;
+  padding: 4px 8px;
+  line-height: 1.3;
+  text-shadow: 0 0 4px rgba(212, 168, 75, 0.4);
+}
+

@@ -663,6 +663,16 @@ export const GameConfig = {
   },
 
   // ============================================================
+  // GAME LOOP - GDD Bagian 21
+  // ============================================================
+  gameLoop: {
+    // Tick per detik (fixed timestep). Nilai sementara untuk pengujian.
+    ticksPerSecond: 20,
+    // Tampilkan penghitung tick di layar (debug).
+    showTickCounter: false
+  },
+
+  // ============================================================
   // COLORS & UI
   // ============================================================
   ui: {

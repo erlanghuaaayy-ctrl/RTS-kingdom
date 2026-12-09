@@ -7,6 +7,7 @@
 import { GameConfig } from '../config/gameConfig.js';
 import { Camera } from '../core/Camera.js';
 import { createGameSession } from '../core/GameSession.js';
+import { createGameLoop } from '../core/GameLoop.js';
 import { CameraController } from './CameraController.js';
 import { MapRenderer } from './MapRenderer.js';
 
@@ -53,6 +54,7 @@ export class GameScreen {
     this.renderer = null;
     this.camera = null;
     this.controller = null;
+    this.gameLoop = null;
     this.resizeObserver = null;
     this.frameId = null;
     this.destroyed = false;
@@ -63,6 +65,7 @@ export class GameScreen {
     this.buildPanelOpen = false;
     this.buildButtons = new Map();
     this.toastTimer = null;
+    this.tickCounterElement = null;
 
     this._onWindowResize = () => this._handleResize();
   }
@@ -118,6 +121,14 @@ export class GameScreen {
     });
     this.controller.attach();
 
+    // Initialize and start game loop
+    this.gameLoop = createGameLoop();
+    this.gameLoop.registerUpdate((dt) => this._onGameTick(dt));
+    this.gameLoop.start();
+
+    // Setup tick counter display
+    this._setupTickCounter();
+
     this._buildBuildPanel();
     this._bindControls();
     this._refreshBuildPanel();
@@ -135,6 +146,10 @@ export class GameScreen {
     if (this.toastTimer !== null) {
       clearTimeout(this.toastTimer);
       this.toastTimer = null;
+    }
+    if (this.gameLoop) {
+      this.gameLoop.destroy();
+      this.gameLoop = null;
     }
     if (this.controller) this.controller.destroy();
     if (this.resizeObserver) this.resizeObserver.disconnect();
@@ -634,6 +649,39 @@ export class GameScreen {
     this.renderer.resize();
     this.camera.setViewport(this.renderer.cssWidth, this.renderer.cssHeight);
     this._requestRender();
+  }
+
+  _onGameTick(dt) {
+    // Hook untuk logika game per tick (ekonomi, AI, pasukan, dll.)
+    // Saat ini kosong - sistem lain akan mendaftarkan update via gameLoop.registerUpdate()
+    // dt dalam detik (fixed timestep)
+  }
+
+  _setupTickCounter() {
+    if (!GameConfig.gameLoop?.showTickCounter) return;
+    if (!this.page) return;
+
+    const counter = document.createElement('div');
+    counter.id = 'tick-counter';
+    counter.className = 'tick-counter';
+    counter.setAttribute('aria-live', 'polite');
+    counter.textContent = 'Tick: 0 | TPS: 0/20';
+    this.page.appendChild(counter);
+    this.tickCounterElement = counter;
+
+    // Update counter setiap frame render (bukan setiap tick)
+    this._updateTickCounter();
+  }
+
+  _updateTickCounter() {
+    if (!this.tickCounterElement || !this.gameLoop) return;
+
+    const stats = this.gameLoop.getStats();
+    this.tickCounterElement.textContent = `Tick: ${stats.tickCount} | TPS: ${stats.currentTPS}/${stats.targetTPS}`;
+
+    if (!this.destroyed) {
+      requestAnimationFrame(() => this._updateTickCounter());
+    }
   }
 
   _requestRender() {
