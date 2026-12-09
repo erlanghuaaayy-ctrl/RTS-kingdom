@@ -671,6 +671,30 @@ export const GameConfig = {
   },
 
   // ============================================================
+  // PENGUMPULAN SUMBER DAYA - GDD Bagian 7, 9, 11, 13 (Usulan Pengujian)
+  // Semua angka di bawah ini sementara untuk pengujian, belum final.
+  // ============================================================
+  resourceGathering: {
+    // Jarak cari sumber daya dari posisi pondok (petak Chebyshev). Sementara.
+    searchRadiusTiles: 8,
+    // Jeda (detik) sebelum pekerja mencari sumber daya lagi jika tidak ketemu. Sementara.
+    searchRetrySeconds: 2.0,
+    // Waktu mengambil/memanen di sumber daya (detik). Sementara.
+    gatherDurationSeconds: 1.5,
+    // Jumlah bawaan per perjalanan dari pondok ke sumber daya. Sementara.
+    carryAmount: {
+      wood: 10,
+      stone: 10,
+      gold: 10,
+      iron: 10
+    },
+    // Produksi pertanian (tanpa berjalan): jumlah makanan per siklus. Sementara.
+    farmProduceAmount: 5,
+    // Interval produksi pertanian (detik). Sementara.
+    farmProduceIntervalSeconds: 3.0
+  },
+
+  // ============================================================
   // GAME LOOP - GDD Bagian 21
   // ============================================================
   gameLoop: {

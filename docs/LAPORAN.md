@@ -1,24 +1,25 @@
-# Laporan Perbaikan Warga Tidak Bergerak
+# Laporan
 
-## Penyebab
-- `WorkerSystem.update` sudah terdaftar di `GameLoop` (`GameScreen.mount`), jadi penugasan dan gerak warga berjalan tiap tick.
-- Bukti uji Node: setelah 4 pondok dibangun, warga langsung berpindah ke `moving_to_job`, lalu `working`. Nama `typeId` bangunan cocok dengan `JOB_BUILDING_TYPES`, dan pencarian kerja diulang setiap `update`.
-- Penyebab tampilan: `GameScreen` hanya menggambar ulang peta lewat `_requestRender()` saat ada interaksi. Tidak ada render berkelanjutan. Akibatnya `px/py` warga berubah di state, tetapi kanvas tidak digambar ulang sehingga warga tampak diam.
+## Tugas
+Implementasi pengumpulan sumber daya oleh warga yang sudah bekerja (pondok + pertanian), sesuai GDD yang diminta.
 
-## Perbaikan
-- Callback update warga sekarang memanggil `_requestRender()` setelah `workerSystem.update(dt)`.
-- Tidak ada perubahan aturan GDD, `WorkerSystem`, atau sistem lain.
+## Yang dikerjakan
+- **Pondok sumber daya (kayu/batu/emas/besi)**: pekerja yang sudah ditugaskan ke pondok mencari node sumber daya yang sesuai di dekat pondok, berjalan ke node, mengambil (durasi sementara), lalu kembali ke pondoknya. Saat tiba di pondok, bawaan disetor ke stok kerajaan dan pekerja mengulang siklus. Jika tidak ada sumber daya yang sesuai di dekatnya, pekerja menunggu lalu mencari lagi secara berkala.
+- **Pertanian**: pekerja tetap di tempat (tanpa berjalan) dan menghasilkan makanan secara berkala.
+- **Syarat gudang (GDD 11)**: tanpa gudang, pekerja tidak mengumpulkan/produksi. Jika gudang belum ada, pekerja tetap bisa berada di pos kerja tetapi menunggu.
+- **Batas stok gabungan**: total stok semua jenis sumber daya dibatasi 99.999 gabungan (`GameConfig.totalStorageCapacity`). Kelebihan tidak ditambahkan.
+- **Sumber daya alam berkurang/habis**: kapasitas node berkurang saat diambil. Jika habis, node dihapus dari peta/data (`remaining <= 0`, objek hilang). Pohon memakai kapasitas 1.000 (sesuai GDD/contoh); kapasitas ore tetap nilai sementara yang sudah ada di config.
+- **Panel HUD**: nilai sumber daya di panel atas diperbarui berkala saat game berjalan agar perubahan stok terlihat.
 
-## File Diubah
-- `src/render/GameScreen.js`
+## File yang diubah
+- `src/config/gameConfig.js` — tambah blok `resourceGathering` (jarak cari, jeda cari ulang, durasi ambil, jumlah bawaan, produksi pertanian, interval pertanian). Semua nilai sementara + komentar.
+- `src/core/WorkerSystem.js` — logika inti pengumpulan (state gerak/ambil/kembali pondok, produksi pertanian, cek gudang, cek stok penuh, pengurangan node sumber daya, setor ke stok kerajaan).
+- `src/render/GameScreen.js` — refresh HUD sumber daya berkala (throttle) saat loop berjalan.
 
-## Cara Tes
-1. Jalankan permainan, bangun pondok/pertanian kosong.
-2. Tunggu beberapa detik; warga menganggur harus terlihat berjalan ke bangunan lalu bekerja.
-3. Uji logika Node: buat sesi, bangun 4 pondok, jalankan `workerSystem.update` berulang. Warga harus mencapai status `working`.
+## Catatan / batasan sengaja
+- Tidak menambah pembagian kapasitas per gudang, tidak menghapus isi stok saat gudang hancur, tidak ada respawn sumber daya, tidak ada produksi warga/AI/pertempuran.
+- Angka pengumpulan/produksi adalah nilai sementara untuk pengujian (bisa diubah di `gameConfig.js`).
+- Jika stok penuh saat setor, kelebihan tidak ditambahkan (sesuai tugas).
 
-## Masih Belum Beres
-- Warga bisa butuh puluhan detik jika bangunan jauh (kecepatan 2 petak/detik).
-- Kegagalan pencarian jalur masih diam-diam; warga mencoba lagi tiap 1 detik tanpa pesan.
-- Peta digambar ulang setiap tick (20 fps); masih bisa dioptimalkan nanti.
-- Sesuai batasan tugas, pengumpulan sumber daya, gudang, AI, dan pertempuran belum ditambahkan.
+## Validasi
+- `node --check` lulus untuk `src/core/WorkerSystem.js`, `src/config/gameConfig.js`, `src/render/GameScreen.js`.

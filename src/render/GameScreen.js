@@ -129,10 +129,17 @@ export class GameScreen {
     // Register worker system update. Warga bergerak tiap tick, jadi peta
     // perlu digambar ulang; tanpa ini posisi warga hanya terlihat berubah
     // saat ada interaksi lain yang memicu render.
+    this._hudRefreshAcc = 0;
     if (this.workerSystem) {
       this.gameLoop.registerUpdate((dt) => {
         this.workerSystem.update(dt);
         this._requestRender();
+        // Panel sumber daya berubah saat pengumpulan; throttle agar ringan di HP.
+        this._hudRefreshAcc += dt;
+        if (this._hudRefreshAcc >= 0.25) {
+          this._hudRefreshAcc = 0;
+          this._refreshHud();
+        }
       });
     }
     this.gameLoop.start();
