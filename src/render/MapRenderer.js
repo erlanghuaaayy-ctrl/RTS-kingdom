@@ -15,12 +15,13 @@ const BUILDING_TYPES = new Map(GameConfig.buildings.map((type) => [type.id, type
 const KINGDOMS_BY_ID = new Map(GameConfig.kingdoms.map((kingdom) => [kingdom.id, kingdom]));
 
 export class MapRenderer {
-  constructor(canvas, { map, buildingSystem, factions, workerSystem }) {
+  constructor(canvas, { map, buildingSystem, factions, workerSystem, unitProductionSystem }) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.map = map;
     this.buildingSystem = buildingSystem;
     this.workerSystem = workerSystem;
+    this.unitProductionSystem = unitProductionSystem || null;
     this.factions = Array.isArray(factions) ? factions : [];
     this.factionById = new Map(this.factions.map((faction) => [faction.id, faction]));
     this.tileSize = map.tileSize || GameConfig.tileSize;
@@ -107,6 +108,7 @@ export class MapRenderer {
     this._drawResources(ctx, view);
     this._drawBuildings(ctx, view);
     this._drawWorkers(ctx, view);
+    this._drawUnits(ctx, view);
 
     ctx.strokeStyle = 'rgba(6, 9, 7, 0.7)';
     ctx.lineWidth = Math.max(2, 6 / camera.zoom);
@@ -339,6 +341,31 @@ export class MapRenderer {
     }
   }
 
+  _drawUnits(ctx, view) {
+    const tile = this.tileSize;
+    const margin = tile * 4;
+
+    if (!this.unitProductionSystem) return;
+
+    for (const faction of this.factions) {
+      const units = this.unitProductionSystem.getUnits(faction.id);
+      if (!units || units.length === 0) continue;
+
+      for (const unit of units) {
+        const ux = unit.px * tile;
+        const uy = unit.py * tile;
+        if (
+          ux + tile >= view.left - margin &&
+          ux <= view.right + margin &&
+          uy + tile >= view.top - margin &&
+          uy <= view.bottom + margin
+        ) {
+          drawUnit(ctx, unit.unitTypeId, faction.color, ux, uy, tile);
+        }
+      }
+    }
+  }
+
   // -------------------------------------------------------------------------
   // Pratinjau penempatan
   // -------------------------------------------------------------------------
@@ -555,6 +582,99 @@ function drawWorker(ctx, color, px, py, tile) {
 
   ctx.fillStyle = '#f0d3a5';
   drawCircle(ctx, cx, cy - body * 0.38, body * 0.3);
+}
+
+function drawUnit(ctx, unitTypeId, factionColor, px, py, tile) {
+  const visual = GameConfig.unitVisuals?.[unitTypeId] || {};
+  const color = visual.color || factionColor;
+  const shape = visual.shape || 'melee';
+  const cx = px + tile * 0.5;
+  const cy = py + tile * 0.56;
+  const size = tile * 0.24;
+
+  // Bayangan dan cincin warna kerajaan agar pemilik mudah dikenali.
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + size * 0.85, size * 0.9, size * 0.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = factionColor;
+  ctx.lineWidth = Math.max(1, tile * 0.045);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + size * 0.85, size * 0.95, size * 0.42, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  if (shape === 'cavalry' || shape === 'beast') {
+    // Tubuh tunggangan/rakasa (lebih besar), lalu penunggang di atasnya.
+    const bodyW = shape === 'beast' ? size * 1.1 : size * 1.2;
+    ctx.fillStyle = shade(color, -0.3);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + size * 0.1, bodyW, size * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (shape === 'beast') {
+      // Tanduk sederhana.
+      ctx.fillStyle = '#f0e6d2';
+      ctx.beginPath();
+      ctx.moveTo(cx - size * 0.55, cy - size * 0.32);
+      ctx.lineTo(cx - size * 0.8, cy - size * 0.85);
+      ctx.lineTo(cx - size * 0.3, cy - size * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx + size * 0.55, cy - size * 0.32);
+      ctx.lineTo(cx + size * 0.8, cy - size * 0.85);
+      ctx.lineTo(cx + size * 0.3, cy - size * 0.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.fillStyle = color;
+    drawCircle(ctx, cx, cy - size * 0.5, size * 0.34);
+    ctx.fillStyle = '#f0d3a5';
+    drawCircle(ctx, cx, cy - size * 0.6, size * 0.2);
+    return;
+  }
+
+  if (shape === 'siege') {
+    ctx.fillStyle = shade(color, -0.35);
+    ctx.fillRect(cx - size * 0.7, cy - size * 0.15, size * 1.4, size * 0.7);
+    ctx.fillStyle = color;
+    ctx.fillRect(cx - size * 0.45, cy - size * 0.7, size * 0.9, size * 0.6);
+    ctx.strokeStyle = '#2a2018';
+    ctx.lineWidth = Math.max(1, tile * 0.035);
+    ctx.beginPath();
+    ctx.arc(cx - size * 0.45, cy + size * 0.6, size * 0.25, 0, Math.PI * 2);
+    ctx.moveTo(cx + size * 0.7, cy + size * 0.6);
+    ctx.arc(cx + size * 0.45, cy + size * 0.6, size * 0.25, 0, Math.PI * 2);
+    ctx.stroke();
+    return;
+  }
+
+  // Pemanah, ksatria, dan unit jarak dekat: badan + kepala.
+  ctx.fillStyle = shade(color, -0.25);
+  ctx.fillRect(cx - size * 0.42, cy - size * 0.2, size * 0.84, size * 0.85);
+  ctx.fillStyle = color;
+  ctx.fillRect(cx - size * 0.34, cy - size * 0.32, size * 0.68, size * 0.5);
+  ctx.fillStyle = '#f0d3a5';
+  drawCircle(ctx, cx, cy - size * 0.55, size * 0.26);
+
+  if (shape === 'ranged') {
+    // Bus sederhana.
+    ctx.strokeStyle = '#f1c40f';
+    ctx.lineWidth = Math.max(1, tile * 0.035);
+    ctx.beginPath();
+    ctx.arc(cx + size * 0.5, cy - size * 0.05, size * 0.4, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+  } else {
+    // Pedang/ tombak sederhana.
+    ctx.strokeStyle = '#d9d9d9';
+    ctx.lineWidth = Math.max(1, tile * 0.035);
+    ctx.beginPath();
+    ctx.moveTo(cx + size * 0.42, cy + size * 0.35);
+    ctx.lineTo(cx + size * 0.78, cy - size * 0.55);
+    ctx.stroke();
+  }
 }
 
 // ---------------------------------------------------------------------------

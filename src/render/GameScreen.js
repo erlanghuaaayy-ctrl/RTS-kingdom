@@ -42,6 +42,18 @@ const HOUSE_MIN_DISTANCE = Math.max(
   ) || 5
 );
 
+const BARRACK_TYPE_IDS = new Set(
+  GameConfig.buildings
+    .filter((building) => building.category === 'barak')
+    .map((building) => building.id)
+);
+
+const BASIC_UNIT_NAMES = {
+  archer: 'Pemanah',
+  swordsman: 'Ksatria',
+  cavalry: 'Kavaleri'
+};
+
 export class GameScreen {
   constructor(root, { setup, onBackToMenu }) {
     this.root = root;
@@ -62,6 +74,8 @@ export class GameScreen {
     this.selectedBuildingType = null;
     this.selectedRuinId = null;
     this.selectedCastleId = null;
+    this.selectedBarrackId = null;
+    this.barrackQuantity = 1;
     this.preview = null;
     this.buildPanelOpen = false;
     this.buildButtons = new Map();
@@ -79,13 +93,15 @@ export class GameScreen {
       factions,
       buildingSystem,
       workerSystem,
-      citizenProductionSystem
+      citizenProductionSystem,
+      unitProductionSystem
     } = this.session;
     this.map = map;
     this.player = player;
     this.buildingSystem = buildingSystem;
     this.workerSystem = workerSystem;
     this.citizenProductionSystem = citizenProductionSystem;
+    this.unitProductionSystem = unitProductionSystem;
 
     this.root.innerHTML = '';
     this.root.className = 'app';
@@ -104,7 +120,8 @@ export class GameScreen {
       map,
       factions,
       buildingSystem,
-      workerSystem
+      workerSystem,
+      unitProductionSystem
     });
     this.camera = new Camera({
       worldWidth: map.width * map.tileSize,
@@ -147,6 +164,9 @@ export class GameScreen {
         }
         if (this.citizenProductionSystem) {
           this.citizenProductionSystem.update(dt);
+        }
+        if (this.unitProductionSystem) {
+          this.unitProductionSystem.update(dt);
         }
         this.workerSystem.update(dt);
         this._requestRender();
@@ -196,6 +216,7 @@ export class GameScreen {
     this.camera = null;
     this.workerSystem = null;
     this.citizenProductionSystem = null;
+    this.unitProductionSystem = null;
     this.session = null;
     this.root.innerHTML = '';
   }
@@ -317,6 +338,38 @@ export class GameScreen {
         </div>
       </section>
 
+      <section class="castle-panel barrack-panel" id="barrack-panel" aria-label="Panel barak" hidden>
+        <div class="castle-panel-head">
+          <div>
+            <div class="castle-panel-title" id="barrack-panel-title">Barak</div>
+            <div class="castle-panel-sub" id="barrack-panel-sub"></div>
+          </div>
+          <button type="button" class="build-close-button" id="btn-close-barrack" aria-label="Tutup panel barak">✕</button>
+        </div>
+        <div class="barrack-panel-body">
+          <div class="barrack-stepper" aria-label="Jumlah unit">
+            <button type="button" class="barrack-step-button" id="btn-barrack-minus" aria-label="Kurangi jumlah unit">−</button>
+            <span class="barrack-quantity" id="barrack-quantity">1</span>
+            <button type="button" class="barrack-step-button" id="btn-barrack-plus" aria-label="Tambah jumlah unit">+</button>
+          </div>
+          <button type="button" class="castle-train-button" id="btn-barrack-confirm">Konfirmasi</button>
+        </div>
+        <div class="castle-queue-info">
+          <span class="castle-queue-count" id="barrack-queue-count">Antrean 0</span>
+          <div
+            class="castle-progress"
+            id="barrack-progress"
+            role="progressbar"
+            aria-label="Progres pelatihan unit"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <span class="castle-progress-fill" id="barrack-progress-fill"></span>
+          </div>
+        </div>
+      </section>
+
       <div class="game-toast" id="game-toast" role="status" aria-live="polite" hidden></div>
 
       <div class="game-control-hint" aria-hidden="true">
@@ -390,6 +443,19 @@ export class GameScreen {
     this.page.querySelector('#btn-train-worker').addEventListener('click', () => {
       this._trainCitizen();
     });
+    this.page.querySelector('#btn-close-barrack').addEventListener('click', () => {
+      this._hideBarrackPanel();
+      this._requestRender();
+    });
+    this.page.querySelector('#btn-barrack-minus').addEventListener('click', () => {
+      this._changeBarrackQuantity(-1);
+    });
+    this.page.querySelector('#btn-barrack-plus').addEventListener('click', () => {
+      this._changeBarrackQuantity(1);
+    });
+    this.page.querySelector('#btn-barrack-confirm').addEventListener('click', () => {
+      this._confirmBarrackTraining();
+    });
   }
 
   _setBuildPanelOpen(open) {
@@ -401,6 +467,7 @@ export class GameScreen {
     if (open) {
       this._hideRuinBar();
       this._hideCastlePanel();
+      this._hideBarrackPanel();
     }
 
     const panel = this.page?.querySelector('#build-panel');
@@ -456,6 +523,7 @@ export class GameScreen {
     this.preview = null;
     this._hideRuinBar();
     this._hideCastlePanel();
+    this._hideBarrackPanel();
     this._setBuildPanelOpen(false);
     this._updatePlacementBar();
     this._refreshBuildPanel();
@@ -609,8 +677,23 @@ export class GameScreen {
       building.ownerId === this.player.id
     ) {
       this._hideRuinBar();
+      this._hideBarrackPanel();
       this.preview = null;
       this._showCastlePanel(building);
+      this._requestRender();
+      return;
+    }
+
+    if (
+      building &&
+      !building.isRuin &&
+      BARRACK_TYPE_IDS.has(building.typeId) &&
+      building.ownerId === this.player.id
+    ) {
+      this._hideRuinBar();
+      this._hideCastlePanel();
+      this.preview = null;
+      this._showBarrackPanel(building);
       this._requestRender();
       return;
     }
@@ -620,6 +703,7 @@ export class GameScreen {
       this.selectedRuinId = building.id;
       this.preview = null;
       this._hideCastlePanel();
+      this._hideBarrackPanel();
       this._showRuinBar(building, status);
       this._requestRender();
       return;
@@ -627,6 +711,7 @@ export class GameScreen {
 
     this._hideRuinBar();
     this._hideCastlePanel();
+    this._hideBarrackPanel();
     this.preview = null;
     this._requestRender();
   }
@@ -700,6 +785,131 @@ export class GameScreen {
     this._toast('Warga masuk antrean.');
   }
 
+  _showBarrackPanel(building) {
+    if (!this.page) return;
+
+    const panel = this.page.querySelector('#barrack-panel');
+    if (!panel) return;
+
+    this.selectedBarrackId = building.id;
+    this.barrackQuantity = 1;
+    panel.hidden = false;
+    this._refreshBarrackPanel();
+  }
+
+  _hideBarrackPanel() {
+    this.selectedBarrackId = null;
+    this.barrackQuantity = 1;
+    const panel = this.page?.querySelector('#barrack-panel');
+    if (panel) panel.hidden = true;
+  }
+
+  _refreshBarrackPanel() {
+    if (!this.page || !this.unitProductionSystem) return;
+    if (this.selectedBarrackId == null) return;
+
+    const panel = this.page.querySelector('#barrack-panel');
+    if (!panel || panel.hidden) return;
+
+    const building = this.buildingSystem.getBuildingById(this.selectedBarrackId);
+    if (
+      !building ||
+      building.isRuin ||
+      !BARRACK_TYPE_IDS.has(building.typeId) ||
+      building.ownerId !== this.player.id
+    ) {
+      this._hideBarrackPanel();
+      return;
+    }
+
+    const type = this.buildingSystem.getBuildingType(building.typeId);
+    const training = this.unitProductionSystem.getTrainingInfo(
+      this.player.id,
+      building.id
+    );
+    const queueLength = this.unitProductionSystem.getQueueLength(building.id);
+    const progress = this.unitProductionSystem.getProgress(building.id);
+    const percent = Math.round(Math.min(1, Math.max(0, progress)) * 100);
+    const unitName = this._unitName(training);
+    const costText = training ? this._formatCost(training.cost) : '-';
+    const seconds = training ? training.duration : 0;
+
+    const title = this.page.querySelector('#barrack-panel-title');
+    if (title) {
+      title.textContent = `${type?.icon || ''} ${type?.name || 'Barak'}`.trim();
+    }
+
+    const sub = this.page.querySelector('#barrack-panel-sub');
+    if (sub) {
+      sub.textContent = `${unitName} · ${costText} · ${seconds} detik`;
+    }
+
+    const quantity = this.page.querySelector('#barrack-quantity');
+    if (quantity) quantity.textContent = String(this.barrackQuantity);
+
+    const count = this.page.querySelector('#barrack-queue-count');
+    if (count) count.textContent = `Antrean ${queueLength}`;
+
+    const bar = this.page.querySelector('#barrack-progress');
+    if (bar) bar.setAttribute('aria-valuenow', String(percent));
+
+    const fill = this.page.querySelector('#barrack-progress-fill');
+    if (fill) fill.style.width = `${percent}%`;
+
+    const minus = this.page.querySelector('#btn-barrack-minus');
+    if (minus) minus.disabled = this.barrackQuantity <= 1;
+  }
+
+  _changeBarrackQuantity(delta) {
+    if (this.selectedBarrackId == null) return;
+    const next = Math.floor(this.barrackQuantity + delta);
+    this.barrackQuantity = Math.min(999, Math.max(1, next));
+    this._refreshBarrackPanel();
+  }
+
+  _confirmBarrackTraining() {
+    if (!this.unitProductionSystem || this.selectedBarrackId == null) return;
+
+    const quantity = this.barrackQuantity;
+    const result = this.unitProductionSystem.enqueue(
+      this.player.id,
+      this.selectedBarrackId,
+      quantity
+    );
+
+    if (!result.ok) {
+      this._toast(barrackReasonText(result.reason));
+      return;
+    }
+
+    const training = this.unitProductionSystem.getTrainingInfo(
+      this.player.id,
+      this.selectedBarrackId
+    );
+    const unitName = this._unitName(training);
+    this.barrackQuantity = 1;
+    this._refreshHud();
+    this._toast(`${quantity} ${unitName} masuk antrean.`);
+  }
+
+  _unitName(training) {
+    if (!training) return 'Unit';
+    const fixed = BASIC_UNIT_NAMES[training.unitTypeId];
+    if (fixed) return fixed;
+
+    const kingdom = GameConfig.kingdoms.find(
+      (entry) => entry.id === this.player?.kingdomId
+    );
+    if (
+      kingdom &&
+      kingdom.specialUnit === training.unitTypeId &&
+      kingdom.specialUnitName
+    ) {
+      return kingdom.specialUnitName;
+    }
+    return 'Unit khusus';
+  }
+
   _showRuinBar(building, status) {
     if (!this.page) return;
 
@@ -771,6 +981,7 @@ export class GameScreen {
     }
 
     this._refreshCastlePanel();
+    this._refreshBarrackPanel();
   }
 
   _formatCost(cost) {
@@ -914,6 +1125,25 @@ function citizenReasonText(reason) {
       return 'Kastil tidak ditemukan.';
     default:
       return 'Warga belum dapat dipesan.';
+  }
+}
+
+function barrackReasonText(reason) {
+  switch (reason) {
+    case 'population_cap':
+      return 'Batas populasi penuh (termasuk antrean).';
+    case 'insufficient_resources':
+      return 'Makanan/bahan tidak cukup.';
+    case 'not_found':
+      return 'Barak tidak ditemukan.';
+    case 'not_owner':
+      return 'Barak ini bukan milikmu.';
+    case 'unknown_unit':
+      return 'Jenis unit barak tidak dikenal.';
+    case 'invalid_count':
+      return 'Jumlah unit tidak valid.';
+    default:
+      return 'Unit belum dapat dipesan.';
   }
 }
 

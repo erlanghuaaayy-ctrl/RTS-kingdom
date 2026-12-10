@@ -18,6 +18,16 @@ Contoh waktu produksi yang masih berupa usulan:
 - Kavaleri: 12 detik.
 - Unit khusus: 40 detik.
 
+Biaya unit (nilai sementara untuk pengujian; belum final):
+- Pemanah: 50 makanan + 40 kayu.
+- Ksatria: 60 makanan + 40 besi.
+- Kavaleri: 80 makanan + 50 besi + 30 emas.
+- Unit khusus: 150 makanan + 100 besi + 100 emas. Contoh yang diuji: Penunggang Banteng. Nilai ini dipakai sementara untuk unit khusus kerajaan lain sampai angkanya ditentukan.
+
+Setiap unit menghabiskan 1 populasi. Unit yang masih antre ikut dihitung saat mengecek batas populasi.
+
+Biaya dibayar saat konfirmasi produksi: kastil dulu, lalu gudang yang paling penuh.
+
 Unit muncul tepat di barak yang melatihnya, bukan di barak lain. Setelah selesai dilatih, unit menunggu/diam di sekitar barak asalnya.
 
 Jika barak hancur saat proses pelatihan:

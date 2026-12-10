@@ -8,6 +8,7 @@ import { BuildingSystem } from './BuildingSystem.js';
 import { StorageSystem } from './StorageSystem.js';
 import { WorkerSystem } from './WorkerSystem.js';
 import { CitizenProductionSystem } from './CitizenProductionSystem.js';
+import { UnitProductionSystem } from './UnitProductionSystem.js';
 import { generateGameMap } from './MapGenerator.js';
 
 export function createGameSession(setup) {
@@ -69,10 +70,6 @@ export function createGameSession(setup) {
 
   // Sistem warga/pekerja. Callback dipasang setelah WorkerSystem dibuat.
   const workerSystem = new WorkerSystem({ map, buildingSystem, factions, storageSystem });
-  buildingSystem.onBuildingDestroyed = (buildingId) => {
-    storageSystem.onBuildingDestroyed(buildingId);
-    workerSystem.onBuildingDestroyed(buildingId);
-  };
 
   // Produksi warga di kastil (antrean, biaya, dan waktu dari config).
   const citizenProductionSystem = new CitizenProductionSystem({
@@ -81,6 +78,19 @@ export function createGameSession(setup) {
     workerSystem,
     storageSystem
   });
+
+  // Produksi pasukan per barak (antrean sendiri-sendiri).
+  const unitProductionSystem = new UnitProductionSystem({
+    factions,
+    buildingSystem,
+    storageSystem
+  });
+
+  buildingSystem.onBuildingDestroyed = (buildingId) => {
+    storageSystem.onBuildingDestroyed(buildingId);
+    workerSystem.onBuildingDestroyed(buildingId);
+    unitProductionSystem.onBuildingDestroyed(buildingId);
+  };
 
   return {
     setup,
@@ -91,7 +101,8 @@ export function createGameSession(setup) {
     buildingSystem,
     storageSystem,
     workerSystem,
-    citizenProductionSystem
+    citizenProductionSystem,
+    unitProductionSystem
   };
 }
 

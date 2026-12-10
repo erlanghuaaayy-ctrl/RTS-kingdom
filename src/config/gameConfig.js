@@ -326,17 +326,45 @@ export const GameConfig = {
   favoriteTargetDamageBonus: 10, // GDD Bagian 19
 
   // ============================================================
+  // VISUAL UNIT - pemisahan logika dari aset (GDD Bagian 21)
+  // Bentuk/warna sederhana; dapat diganti tanpa mengubah core.
+  // ============================================================
+  unitVisuals: {
+    archer: { color: '#7FBF5A', shape: 'ranged' },
+    swordsman: { color: '#4A90D9', shape: 'melee' },
+    cavalry: { color: '#B07CD8', shape: 'cavalry' },
+    red_bull_rider: { color: '#D9534F', shape: 'beast' },
+    palm_thrower: { color: '#5FAF6A', shape: 'ranged' },
+    wood_trebuchet: { color: '#A0785A', shape: 'siege' },
+    giant_rat: { color: '#D98A3D', shape: 'beast' },
+    barbarian_horde: { color: '#5B9BD5', shape: 'melee' }
+  },
+
+  // ============================================================
   // PRODUCTION TIMES - GDD Bagian 11 & 14 (Usulan)
+  // Waktu pelatihan pasukan masih sementara, belum final.
   // ============================================================
   productionTimes: {
     citizen: 10, // detik (sementara, GDD Bagian 11)
-    archer: 8,
-    swordsman: 10,
-    cavalry: 12,
-    specialUnit: 40
+    archer: 8, // pemanah (sementara, GDD Bagian 14)
+    swordsman: 10, // ksatria (sementara, GDD Bagian 14)
+    cavalry: 12, // kavaleri (sementara, GDD Bagian 14)
+    specialUnit: 40 // unit khusus (sementara, GDD Bagian 14)
   },
 
   citizenCost: { food: 30 }, // biaya per warga (sementara, GDD Bagian 11)
+
+  // Biaya pasukan (nilai sementara, GDD Bagian 14). Dibayar saat konfirmasi:
+  // kastil dulu, lalu gudang paling penuh (StorageSystem.spend).
+  // Setiap unit menghabiskan 1 populasi.
+  unitCosts: {
+    archer: { food: 50, wood: 40 },
+    swordsman: { food: 60, iron: 40 },
+    cavalry: { food: 80, iron: 50, gold: 30 },
+    // Unit khusus memakai biaya yang sama untuk semua kerajaan sampai
+    // angka per kerajaan ditentukan. Contoh yang diuji: Penunggang Banteng.
+    specialUnit: { food: 150, iron: 100, gold: 100 }
+  },
 
   // Antrean produksi warga di kastil (nilai sementara, GDD Bagian 11).
   citizenQueueMax: 5,
