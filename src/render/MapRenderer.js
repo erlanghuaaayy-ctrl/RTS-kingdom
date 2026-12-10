@@ -607,8 +607,11 @@ function drawUnit(ctx, unitTypeId, factionColor, px, py, tile, selected = false)
   const visual = GameConfig.unitVisuals?.[unitTypeId] || {};
   const color = visual.color || factionColor;
   const shape = visual.shape || 'melee';
-  const cx = px + tile * 0.5;
-  const cy = py + tile * 0.56;
+  // px/py sudah berupa titik tengah petak (unit.px/unit.py * tile).
+  // Jangan tambah setengah petak lagi agar sprite sejajar dengan posisi logis
+  // dan ketukan pada sprite memilih unit yang benar.
+  const cx = px;
+  const cy = py + tile * 0.04;
   const size = tile * 0.24;
 
   if (selected) {

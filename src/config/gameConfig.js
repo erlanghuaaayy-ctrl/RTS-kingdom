@@ -326,6 +326,22 @@ export const GameConfig = {
   favoriteTargetDamageBonus: 10, // GDD Bagian 19
 
   // ============================================================
+  // PERGERAKAN & SEBARAN PASUKAN - GDD Bagian 15-16 (Usulan Pengujian)
+  // Nilai sementara, belum final.
+  // ============================================================
+  troopMovement: {
+    // Satu petak maksimal satu pasukan (nilai sementara).
+    maxUnitsPerTile: 1,
+    // Radius maksimum pencarian petak kosong di sekitar titik perintah (petak).
+    goalSearchRadiusTiles: 12,
+    // Pemanah/siege berhenti pada jarak ini dari target, sebagai fraksi jangkauan.
+    rangedStandoffMinRatio: 0.55,
+    rangedStandoffMaxRatio: 0.95,
+    // Radius geser halus saat pasukan diam berdempetan (petak).
+    idleSeparationRadiusTiles: 4
+  },
+
+  // ============================================================
   // VISUAL UNIT - pemisahan logika dari aset (GDD Bagian 21)
   // Bentuk/warna sederhana; dapat diganti tanpa mengubah core.
   // ============================================================
