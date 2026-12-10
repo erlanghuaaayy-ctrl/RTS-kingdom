@@ -82,6 +82,11 @@ export class GameScreen {
     this.toastTimer = null;
     this.tickCounterElement = null;
 
+    // Seleksi pasukan pemain (GDD Bagian 15).
+    this.selectedUnitIds = new Set();
+    this.selectionBox = null; // {x,y,width,height} px layar (saat drag kotak)
+    this.troopCommandSystem = null;
+
     this._onWindowResize = () => this._handleResize();
   }
 
@@ -94,7 +99,8 @@ export class GameScreen {
       buildingSystem,
       workerSystem,
       citizenProductionSystem,
-      unitProductionSystem
+      unitProductionSystem,
+      troopCommandSystem
     } = this.session;
     this.map = map;
     this.player = player;
@@ -102,6 +108,7 @@ export class GameScreen {
     this.workerSystem = workerSystem;
     this.citizenProductionSystem = citizenProductionSystem;
     this.unitProductionSystem = unitProductionSystem;
+    this.troopCommandSystem = troopCommandSystem;
 
     this.root.innerHTML = '';
     this.root.className = 'app';
@@ -145,7 +152,20 @@ export class GameScreen {
       canvas: this.canvas,
       camera: this.camera,
       onChange: () => this._requestRender(),
-      onTap: (point) => this._handleMapTap(point)
+      onTap: (point) => this._handleMapTap(point),
+      onBoxSelectStart: (rect) => {
+        this.selectionBox = rect;
+        this._requestRender();
+      },
+      onBoxSelectChange: (rect) => {
+        this.selectionBox = rect;
+        this._requestRender();
+      },
+      onBoxSelectEnd: (rect) => {
+        this.selectionBox = null;
+        this._applySelectionBox(rect);
+        this._requestRender();
+      }
     });
     this.controller.attach();
 
@@ -167,6 +187,9 @@ export class GameScreen {
         }
         if (this.unitProductionSystem) {
           this.unitProductionSystem.update(dt);
+        }
+        if (this.troopCommandSystem) {
+          this.troopCommandSystem.update(dt);
         }
         this.workerSystem.update(dt);
         this._requestRender();
@@ -217,6 +240,9 @@ export class GameScreen {
     this.workerSystem = null;
     this.citizenProductionSystem = null;
     this.unitProductionSystem = null;
+    this.troopCommandSystem = null;
+    this.selectedUnitIds = new Set();
+    this.selectionBox = null;
     this.session = null;
     this.root.innerHTML = '';
   }
@@ -370,10 +396,15 @@ export class GameScreen {
         </div>
       </section>
 
+      <div class="selection-bar" id="selection-bar" hidden>
+        <span class="selection-count" id="selection-count">0 pasukan dipilih</span>
+        <button type="button" class="selection-cancel-button" id="btn-clear-selection" aria-label="Batal pilih pasukan">✕</button>
+      </div>
+
       <div class="game-toast" id="game-toast" role="status" aria-live="polite" hidden></div>
 
       <div class="game-control-hint" aria-hidden="true">
-        Geser satu jari / mouse untuk memindahkan kamera · Cubit dua jari atau scroll untuk zoom · Ketuk Bangun untuk menempatkan bangunan
+        Geser untuk kamera · Tahan lalu seret untuk kotak seleksi pasukan · Ketuk pasukan/bangunan untuk perintah
       </div>
     `;
   }
@@ -428,6 +459,10 @@ export class GameScreen {
     });
     this.page.querySelector('#btn-cancel-placement').addEventListener('click', () => {
       this._cancelPlacement();
+    });
+
+    this.page.querySelector('#btn-clear-selection').addEventListener('click', () => {
+      this._clearSelection();
     });
     this.page.querySelector('#btn-close-ruin').addEventListener('click', () => {
       this._hideRuinBar();
@@ -596,7 +631,163 @@ export class GameScreen {
       return;
     }
 
+    // 1) Ketuk pasukan milik pemain -> pilih / toggle batal pilih.
+    const ownUnit = this._findPlayerUnitAtWorld(world.x, world.y);
+    if (ownUnit) {
+      this._hideRuinBar();
+      this._hideCastlePanel();
+      this._hideBarrackPanel();
+      if (this.selectedUnitIds.has(ownUnit.id) && this.selectedUnitIds.size === 1) {
+        this.selectedUnitIds.delete(ownUnit.id);
+      } else if (this.selectedUnitIds.has(ownUnit.id)) {
+        // Jika bagian dari seleksi banyak, ketuk lagi = batalkan pilihan unit ini.
+        this.selectedUnitIds.delete(ownUnit.id);
+      } else {
+        // Pilih satu pasukan ini (seleksi tunggal).
+        this.selectedUnitIds.clear();
+        this.selectedUnitIds.add(ownUnit.id);
+      }
+      this._syncSelectionBar();
+      this._requestRender();
+      return;
+    }
+
+    // 2) Jika ada pasukan terpilih, ketuk target musuh => perintah serang.
+    if (this.selectedUnitIds.size > 0) {
+      const enemyTarget = this._findEnemyTargetAtTile(tileX, tileY);
+      if (enemyTarget) {
+        const result = this.troopCommandSystem.commandAttack(
+          Array.from(this.selectedUnitIds),
+          enemyTarget,
+          this.player.id
+        );
+        if (!result.ok) {
+          this._toast(troopCommandReasonText(result.reason));
+        }
+        this._requestRender();
+        return;
+      }
+
+      // 3) Tanah kosong bisa dilalui => perintah pindah.
+      if (this._isPassableTile(tileX, tileY) && !this.buildingSystem.getBuildingAtTile(tileX, tileY)) {
+        const result = this.troopCommandSystem.commandMove(
+          Array.from(this.selectedUnitIds),
+          tileX,
+          tileY
+        );
+        if (!result.ok) {
+          this._toast(troopCommandReasonText(result.reason));
+        }
+        this._requestRender();
+        return;
+      }
+
+      // Petak tidak bisa dilalui / bukan target valid.
+      this._toast(troopCommandReasonText('not_passable'));
+      return;
+    }
+
+    // 4) Tidak ada seleksi pasukan: perilaku lama (pilih bangunan/reruntuhan).
     this._selectBuildingAt(tileX, tileY);
+  }
+
+  _findPlayerUnitAtWorld(worldX, worldY) {
+    if (!this.unitProductionSystem || !this.map) return null;
+    const units = this.unitProductionSystem.getUnits(this.player.id) || [];
+    const tileSize = this.map.tileSize;
+    // Radius pilih sedikit longgar agar mudah di HP.
+    const pickRadius = Math.max(10, tileSize * 0.45) / tileSize; // dalam satuan tile world
+    let best = null;
+    let bestDist = Infinity;
+
+    for (const unit of units) {
+      const dx = worldX / tileSize - unit.px;
+      const dy = worldY / tileSize - unit.py;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= pickRadius && dist < bestDist) {
+        bestDist = dist;
+        best = unit;
+      }
+    }
+    return best;
+  }
+
+  _findEnemyTargetAtTile(tileX, tileY) {
+    // Prioritas: unit musuh di petak, lalu bangunan musuh di petak.
+    if (this.unitProductionSystem) {
+      const all = this.unitProductionSystem.getAllUnits();
+      let best = null;
+      let bestDist = Infinity;
+      for (const unit of all) {
+        if (!unit || unit.factionId === this.player.id) continue;
+        const ux = Math.floor(unit.px);
+        const uy = Math.floor(unit.py);
+        if (ux === tileX && uy === tileY) return { kind: 'unit', id: unit.id };
+        const d = Math.hypot(unit.px - (tileX + 0.5), unit.py - (tileY + 0.5));
+        if (d < 0.8 && d < bestDist) {
+          bestDist = d;
+          best = { kind: 'unit', id: unit.id };
+        }
+      }
+      if (best) return best;
+    }
+
+    const building = this.buildingSystem.getBuildingAtTile(tileX, tileY);
+    if (building && !building.isRuin && building.ownerId !== this.player.id) {
+      return { kind: 'building', id: building.id };
+    }
+    return null;
+  }
+
+  _isPassableTile(tileX, tileY) {
+    if (!this.map) return false;
+    if (tileX < 0 || tileY < 0 || tileX >= this.map.width || tileY >= this.map.height) return false;
+    const terrain = this.map.terrain[tileY * this.map.width + tileX];
+    const def = GameConfig.terrainTypes[terrain];
+    return Boolean(def && def.walkable);
+  }
+
+  _applySelectionBox(rect) {
+    if (!rect || !this.map || !this.camera || !this.unitProductionSystem) return;
+    // Kotak terlalu kecil dianggap tidak sengaja.
+    if (rect.width < 6 && rect.height < 6) return;
+    this._hideRuinBar();
+    this._hideCastlePanel();
+    this._hideBarrackPanel();
+
+    const left = rect.x;
+    const right = rect.x + rect.width;
+    const top = rect.y;
+    const bottom = rect.y + rect.height;
+
+    const units = this.unitProductionSystem.getUnits(this.player.id) || [];
+    const picked = [];
+    for (const unit of units) {
+      const screen = this.camera.worldToScreen(unit.px * this.map.tileSize, unit.py * this.map.tileSize);
+      if (screen.x >= left && screen.x <= right && screen.y >= top && screen.y <= bottom) {
+        picked.push(unit.id);
+      }
+    }
+
+    if (picked.length > 0) {
+      this.selectedUnitIds = new Set(picked);
+      this._syncSelectionBar();
+    }
+  }
+
+  _clearSelection() {
+    if (this.selectedUnitIds.size === 0) return;
+    this.selectedUnitIds.clear();
+    this._syncSelectionBar();
+    this._requestRender();
+  }
+
+  _syncSelectionBar() {
+    const bar = this.page?.querySelector('#selection-bar');
+    const count = this.page?.querySelector('#selection-count');
+    const n = this.selectedUnitIds.size;
+    if (bar) bar.hidden = n === 0;
+    if (count) count.textContent = `${n} pasukan dipilih`;
   }
 
   _tryPlaceAt(tileX, tileY) {
@@ -1061,7 +1252,10 @@ export class GameScreen {
     this.frameId = requestAnimationFrame(() => {
       this.frameId = null;
       if (!this.destroyed && this.renderer && this.camera) {
-        this.renderer.draw(this.camera, this.preview);
+        this.renderer.draw(this.camera, this.preview, {
+          selectedUnitIds: this.selectedUnitIds,
+          selectionBox: this.selectionBox
+        });
       }
     });
   }
@@ -1144,6 +1338,23 @@ function barrackReasonText(reason) {
       return 'Jumlah unit tidak valid.';
     default:
       return 'Unit belum dapat dipesan.';
+  }
+}
+
+function troopCommandReasonText(reason) {
+  switch (reason) {
+    case 'not_passable':
+      return 'Tujuan tidak bisa dilalui.';
+    case 'not_reachable':
+      return 'Tujuan tidak terjangkau.';
+    case 'target_missing':
+      return 'Target tidak ada.';
+    case 'not_enemy':
+      return 'Target bukan musuh.';
+    case 'no_units':
+      return 'Tidak ada pasukan yang dipilih.';
+    default:
+      return 'Perintah tidak dapat dilakukan.';
   }
 }
 

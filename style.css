@@ -1352,6 +1352,7 @@ body.game-active #app {
 .build-panel[hidden],
 .placement-bar[hidden],
 .ruin-bar[hidden],
+.selection-bar[hidden],
 .castle-panel[hidden],
 .game-toast[hidden] {
   display: none !important;
@@ -1637,7 +1638,8 @@ body.game-active #app {
 }
 
 .placement-bar,
-.ruin-bar {
+.ruin-bar,
+.selection-bar {
   position: absolute;
   left: 50%;
   bottom: calc(16px + env(safe-area-inset-bottom));
@@ -1713,6 +1715,37 @@ body.game-active #app {
   filter: none;
 }
 
+.selection-bar {
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  width: min(320px, calc(100% - 20px));
+  justify-content: space-between;
+}
+
+.selection-count {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #cfe8c8;
+}
+
+.selection-cancel-button {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #f0e8d8;
+  background: #5a2f2f;
+  border: 1px solid #a06060;
+  border-radius: 8px;
+  touch-action: manipulation;
+}
+
+.selection-cancel-button:hover {
+  background: #7a3a3a;
+}
+
+
 .game-toast {
   position: absolute;
   left: 50%;
@@ -1768,7 +1801,8 @@ body.game-active #app {
   }
 
   .placement-bar,
-  .ruin-bar {
+  .ruin-bar,
+  .selection-bar {
     gap: 8px;
     padding: 9px 10px;
   }

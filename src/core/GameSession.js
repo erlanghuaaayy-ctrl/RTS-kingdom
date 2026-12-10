@@ -9,6 +9,7 @@ import { StorageSystem } from './StorageSystem.js';
 import { WorkerSystem } from './WorkerSystem.js';
 import { CitizenProductionSystem } from './CitizenProductionSystem.js';
 import { UnitProductionSystem } from './UnitProductionSystem.js';
+import { TroopCommandSystem } from './TroopCommandSystem.js';
 import { generateGameMap } from './MapGenerator.js';
 
 export function createGameSession(setup) {
@@ -86,6 +87,13 @@ export function createGameSession(setup) {
     storageSystem
   });
 
+  // Perintah/gerak pasukan (seleksi & perintah dipicu UI, logika di sini).
+  const troopCommandSystem = new TroopCommandSystem({
+    map,
+    buildingSystem,
+    unitProductionSystem
+  });
+
   buildingSystem.onBuildingDestroyed = (buildingId) => {
     storageSystem.onBuildingDestroyed(buildingId);
     workerSystem.onBuildingDestroyed(buildingId);
@@ -102,7 +110,8 @@ export function createGameSession(setup) {
     storageSystem,
     workerSystem,
     citizenProductionSystem,
-    unitProductionSystem
+    unitProductionSystem,
+    troopCommandSystem
   };
 }
 

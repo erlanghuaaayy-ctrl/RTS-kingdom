@@ -38,13 +38,21 @@ Jika barak hancur saat proses pelatihan:
 ## 15. KONTROL PASUKAN PEMAIN
 
 Pemain dapat:
-- Mengetuk satu pasukan untuk memilihnya.
-- Menahan dan menyeret area berbentuk kotak untuk memilih beberapa pasukan sekaligus.
-- Memberi satu jenis perintah manual: menyerang target tertentu.
+- Mengetuk satu pasukan milik pemain untuk memilihnya.
+- Menekan-tahan lalu menyeret untuk membuat kotak seleksi yang memilih semua pasukan pemain di dalamnya. Seret biasa (tanpa tahan) menggeser kamera.
+- Membatalkan pilihan: mengetuk lagi pasukan yang sudah terpilih, atau tombol kecil "X".
 
-Tidak ada perintah manual khusus untuk patroli, bertahan, mengikuti, atau mundur.
+Hanya pasukan milik pemain yang bisa dipilih. Pasukan terpilih diberi penanda jelas.
 
-Pasukan yang sedang tidak menerima perintah akan diam di sekitar barak asalnya. Mereka tetap dapat menyerang musuh yang terdeteksi di dekatnya secara otomatis.
+Ada dua perintah pasukan:
+1. **Serang target**: dengan pasukan terpilih, ketuk unit atau bangunan musuh. Pasukan berjalan ke target dan berhenti saat target berada dalam jangkauan serangnya.
+2. **Pindah**: dengan pasukan terpilih, ketuk tanah kosong yang bisa dilalui. Pasukan berjalan ke sana, dan posisi itu menjadi titik jaga baru mereka. Jika petak tujuan tidak bisa dilalui atau tidak terjangkau, perintah diabaikan dan tampilkan pesan singkat.
+
+Tidak ada perintah patroli, bertahan, mengikuti, atau mundur.
+
+Pasukan baru memakai area sekitar barak asalnya sebagai titik jaga. Tiap pasukan punya titik jaga sendiri.
+
+Jika target hancur atau tidak ada target, pasukan kembali ke titik jaga terakhirnya lalu diam. Saat tidak punya perintah aktif, pasukan diam di titik jaga.
 
 ## 16. SISTEM PERTEMPURAN
 
@@ -58,28 +66,22 @@ Semua unit menggunakan perilaku dasar pertempuran yang sama. Perbedaan unit hany
 
 Jangkauan serangan unit tetap sama baik saat menyerang bangunan maupun pasukan.
 
-Pemanah memiliki jangkauan jauh. Jika musuh mendekat, pemanah tetap di tempat dan menyerang; pemanah tidak mundur atau kabur secara khusus.
+Pemanah memiliki jangkauan jauh. Saat target berada dalam jangkauan tembak, pemanah berhenti di jarak tembak (tidak perlu menempel). Ksatria dan kavaleri adalah unit jarak dekat sehingga harus mendekati target.
 
-Ksatria dan kavaleri adalah unit jarak dekat sehingga harus mendekati target untuk menyerang.
-
-PERILAKU OTOMATIS SAAT MENJAGA/DIAM
-- Pasukan otomatis menyerang unit musuh yang terdeteksi dalam jarak deteksi.
-- Jarak deteksi dan batas jarak pengejaran adalah dua pengaturan yang berbeda.
-- Setelah musuh dikalahkan, pasukan kembali ke titik diam/penjagaan awal.
-- Jika musuh kabur, pasukan hanya mengejar sampai batas pengejaran yang dihitung dari titik diam awal.
-
-PERINTAH SERANG DARI PEMAIN
+PERINTAH SERANG
 - Jika pemain memberi perintah menyerang target tertentu, pasukan fokus menuju target itu.
-- Pasukan mengabaikan musuh lain yang ditemui di perjalanan selama target yang diperintahkan masih ada.
-- Jika target hancur:
-  - Jika pasukan berada di luar wilayah musuh, pasukan kembali ke titik awal.
-  - Jika pasukan berada di dalam wilayah musuh, pasukan otomatis mencari unit atau bangunan musuh terdekat.
-  - Jika tidak ada target lain, pasukan kembali ke titik awal.
+- Pasukan berjalan memakai pencarian jalur (8 arah). Hutan/rawa melambat; gunung dan tumpukan batu besar tidak bisa dilewati.
+- Pasukan berhenti saat target berada dalam jangkauan serangnya.
+- Jika target hancur atau tidak ada target, pasukan kembali ke titik jaga terakhirnya lalu diam.
 
-SAAT KEMBALI KE TITIK AWAL
-Jika dalam perjalanan pulang pasukan berpapasan dengan pasukan musuh, pasukan otomatis menyerang. Pengejaran terhadap musuh yang ditemui saat perjalanan pulang tidak dibatasi jarak; pasukan terus mengejar sampai musuh dikalahkan atau pasukan tidak mampu melanjutkan.
+PERINTAH PINDAH
+- Pasukan berjalan ke petak tujuan yang bisa dilalui.
+- Posisi tujuan menjadi titik jaga baru pasukan tersebut.
+- Setelah sampai, pasukan diam di titik jaga itu.
 
-Semua jenis pasukan mengikuti perilaku dasar ini.
+KEMBALI KE TITIK JAGA
+- Pasukan kembali ke titik jaga terakhirnya (bukan ke barak asal) saat target hilang/tidak ada.
+- Setelah sampai di titik jaga, pasukan diam.
 
 ## 17. PERTAHANAN KASTIL DAN MENARA PENGAWAS
 

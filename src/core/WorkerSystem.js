@@ -96,7 +96,7 @@ function inBounds(x, y, width, height) {
   return x >= 0 && y >= 0 && x < width && y < height;
 }
 
-function isWalkable(terrain, x, y, width, height) {
+export function isWalkable(terrain, x, y, width, height) {
   if (!inBounds(x, y, width, height)) return false;
   return TERRAIN_WALKABLE[terrain[index(x, y, width)]] === true;
 }
@@ -136,7 +136,7 @@ function heuristic(x1, y1, x2, y2) {
  * A* grid 8 arah.
  * @returns {Array<{x:number,y:number}>|null} path tanpa petak awal, atau null.
  */
-function findPath(terrain, width, height, startX, startY, goalX, goalY) {
+export function findPath(terrain, width, height, startX, startY, goalX, goalY) {
   if (!inBounds(startX, startY, width, height) || !inBounds(goalX, goalY, width, height)) {
     return null;
   }

@@ -108,6 +108,10 @@ export class UnitProductionSystem {
     return this.units;
   }
 
+  getUnitById(unitId) {
+    return this.units.find((unit) => unit.id === unitId) || null;
+  }
+
   /**
    * Cek apakah sejumlah unit bisa dipesan tanpa mengubah state.
    * @returns {{ok:boolean, reason:string|null, training?:Object}}
@@ -228,7 +232,19 @@ export class UnitProductionSystem {
         x: spawn.x,
         y: spawn.y,
         px: spawn.px,
-        py: spawn.py
+        py: spawn.py,
+        // Titik jaga awal = area sekitar barak asal (GDD Bagian 15).
+        guardX: spawn.x,
+        guardY: spawn.y,
+        guardPx: spawn.px,
+        guardPy: spawn.py,
+        // Perintah/gerak (diatur TroopCommandSystem).
+        command: 'idle', // 'idle' | 'move' | 'attack' | 'return'
+        target: null, // { kind: 'unit'|'building', id }
+        path: null,
+        pathIndex: 0,
+        moveTargetX: null,
+        moveTargetY: null
       };
       this.units.push(unit);
       const units = this.unitsByFaction.get(entry.factionId) || [];

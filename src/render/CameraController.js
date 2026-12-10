@@ -5,16 +5,36 @@
  */
 import { GameConfig } from '../config/gameConfig.js';
 
+const BOX_SELECT_HOLD_MS = 320;
+
 export class CameraController {
-  constructor({ canvas, camera, onChange, onTap }) {
+  constructor({
+    canvas,
+    camera,
+    onChange,
+    onTap,
+    onBoxSelectStart,
+    onBoxSelectChange,
+    onBoxSelectEnd
+  }) {
     this.canvas = canvas;
     this.camera = camera;
     this.onChange = onChange;
     this.onTap = onTap;
+    this.onBoxSelectStart = onBoxSelectStart;
+    this.onBoxSelectChange = onBoxSelectChange;
+    this.onBoxSelectEnd = onBoxSelectEnd;
+
     this.pointers = new Map();
     this.panPoint = null;
     this.pinch = null;
     this.tapStart = null;
+
+    this.boxSelecting = false;
+    this.boxStart = null;
+    this.boxCurrent = null;
+    this.longPressTimer = null;
+    this.longPressPointerId = null;
 
     this._onPointerDown = this._handlePointerDown.bind(this);
     this._onPointerMove = this._handlePointerMove.bind(this);
@@ -40,6 +60,7 @@ export class CameraController {
   }
 
   destroy() {
+    this._clearLongPressTimer();
     const canvas = this.canvas;
     canvas.removeEventListener('pointerdown', this._onPointerDown);
     canvas.removeEventListener('pointermove', this._onPointerMove);
@@ -70,17 +91,25 @@ export class CameraController {
     if (this.pointers.size === 1) {
       this.panPoint = point;
       this.pinch = null;
+      this.boxSelecting = false;
+      this.boxStart = null;
+      this.boxCurrent = null;
       this.tapStart = {
         x: point.x,
         y: point.y,
         time: Date.now(),
         pointerId: event.pointerId
       };
+      this._armLongPress(point, event.pointerId);
     } else if (this.pointers.size === 2) {
+      // Pinch membatalkan tap/box-select.
+      this._clearLongPressTimer();
+      this._cancelBoxSelect();
       this.pinch = this._readPinch();
       this.panPoint = null;
       this.tapStart = null;
     } else {
+      this._clearLongPressTimer();
       this.tapStart = null;
     }
   }
@@ -93,6 +122,8 @@ export class CameraController {
     this.pointers.set(event.pointerId, point);
 
     if (this.pointers.size >= 2) {
+      this._clearLongPressTimer();
+      this._cancelBoxSelect();
       this.tapStart = null;
       const state = this._readPinch();
       if (!state) return;
@@ -112,11 +143,21 @@ export class CameraController {
     }
 
     if (this.pointers.size === 1) {
+      // Mode kotak seleksi aktif: seret membentuk kotak, bukan pan kamera.
+      if (this.boxSelecting && this.longPressPointerId === event.pointerId) {
+        this.boxCurrent = point;
+        if (this.onBoxSelectChange) this.onBoxSelectChange(this._boxRect());
+        this._emitChange();
+        return;
+      }
+
+      // Jika bergerak sebelum tahan selesai, anggap drag kamera biasa.
       if (this.tapStart && this.tapStart.pointerId === event.pointerId) {
         const dx = point.x - this.tapStart.x;
         const dy = point.y - this.tapStart.y;
         const maxDistance = GameConfig.camera.tapMaxDistancePx;
         if (dx * dx + dy * dy > maxDistance * maxDistance) {
+          this._clearLongPressTimer();
           this.tapStart = null;
         }
       }
@@ -138,11 +179,23 @@ export class CameraController {
     const tapStart = this.tapStart;
     const wasSinglePointer = this.pointers.size === 1;
     const canTap = event.type === 'pointerup' && wasSinglePointer && Boolean(tapStart);
+    const wasBoxSelecting = this.boxSelecting && this.longPressPointerId === event.pointerId;
 
+    this._clearLongPressTimer();
     this.canvas.releasePointerCapture?.(event.pointerId);
     this.pointers.delete(event.pointerId);
 
-    if (canTap && this.onTap) {
+    if (wasBoxSelecting) {
+      this.boxCurrent = point;
+      const rect = this._boxRect();
+      this.boxSelecting = false;
+      this.boxStart = null;
+      this.boxCurrent = null;
+      this.longPressPointerId = null;
+      this.tapStart = null;
+      if (this.onBoxSelectEnd) this.onBoxSelectEnd(rect);
+      this._emitChange();
+    } else if (canTap && this.onTap) {
       const dx = point.x - tapStart.x;
       const dy = point.y - tapStart.y;
       const maxDistance = GameConfig.camera.tapMaxDistancePx;
@@ -158,10 +211,12 @@ export class CameraController {
       this.panPoint = Array.from(this.pointers.values())[0];
       this.pinch = null;
       this.tapStart = null;
+      this.boxSelecting = false;
     } else if (this.pointers.size === 0) {
       this.panPoint = null;
       this.pinch = null;
       this.tapStart = null;
+      this.boxSelecting = false;
     } else {
       this.pinch = this._readPinch();
       this.tapStart = null;
@@ -179,6 +234,59 @@ export class CameraController {
       point.y
     );
     this._emitChange();
+  }
+
+  _armLongPress(point, pointerId) {
+    this._clearLongPressTimer();
+    this.longPressPointerId = pointerId;
+    this.longPressTimer = setTimeout(() => {
+      this.longPressTimer = null;
+      // Hanya aktifkan jika pointer ini masih satu-satunya pointer dan belum jadi pan/tap.
+      if (this.pointers.size !== 1) return;
+      if (!this.tapStart || this.tapStart.pointerId !== pointerId) return;
+
+      const current = this.pointers.get(pointerId);
+      if (!current) return;
+      const dx = current.x - this.tapStart.x;
+      const dy = current.y - this.tapStart.y;
+      const maxDistance = GameConfig.camera.tapMaxDistancePx;
+      if (dx * dx + dy * dy > maxDistance * maxDistance) return;
+
+      this.boxSelecting = true;
+      this.boxStart = { x: this.tapStart.x, y: this.tapStart.y };
+      this.boxCurrent = { x: current.x, y: current.y };
+      this.tapStart = null; // jangan jadi tap saat dilepas
+      this.panPoint = null; // jangan pan saat box-select
+      if (this.onBoxSelectStart) this.onBoxSelectStart(this._boxRect());
+      this._emitChange();
+    }, BOX_SELECT_HOLD_MS);
+  }
+
+  _clearLongPressTimer() {
+    if (this.longPressTimer !== null) {
+      clearTimeout(this.longPressTimer);
+      this.longPressTimer = null;
+    }
+  }
+
+  _cancelBoxSelect() {
+    if (this.boxSelecting) {
+      this.boxSelecting = false;
+      this.boxStart = null;
+      this.boxCurrent = null;
+      this.longPressPointerId = null;
+      this._emitChange();
+    }
+  }
+
+  _boxRect() {
+    const a = this.boxStart || { x: 0, y: 0 };
+    const b = this.boxCurrent || a;
+    const x = Math.min(a.x, b.x);
+    const y = Math.min(a.y, b.y);
+    const width = Math.abs(b.x - a.x);
+    const height = Math.abs(b.y - a.y);
+    return { x, y, width, height };
   }
 
   _readPinch() {

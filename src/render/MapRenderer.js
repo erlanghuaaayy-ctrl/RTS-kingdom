@@ -55,7 +55,8 @@ export class MapRenderer {
     this.ctx.imageSmoothingEnabled = false;
   }
 
-  draw(camera, preview = null) {
+  draw(camera, preview = null, options = {}) {
+    const { selectedUnitIds = null, selectionBox = null } = options;
     const ctx = this.ctx;
     const tile = this.tileSize;
     const map = this.map;
@@ -108,7 +109,7 @@ export class MapRenderer {
     this._drawResources(ctx, view);
     this._drawBuildings(ctx, view);
     this._drawWorkers(ctx, view);
-    this._drawUnits(ctx, view);
+    this._drawUnits(ctx, view, selectedUnitIds);
 
     ctx.strokeStyle = 'rgba(6, 9, 7, 0.7)';
     ctx.lineWidth = Math.max(2, 6 / camera.zoom);
@@ -117,6 +118,11 @@ export class MapRenderer {
     if (preview) this._drawPlacementPreview(ctx, preview, camera);
 
     ctx.restore();
+
+    // Kotak seleksi pasukan (koordinat layar CSS).
+    if (selectionBox) {
+      this._drawSelectionBox(ctx, selectionBox);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -341,7 +347,7 @@ export class MapRenderer {
     }
   }
 
-  _drawUnits(ctx, view) {
+  _drawUnits(ctx, view, selectedUnitIds = null) {
     const tile = this.tileSize;
     const margin = tile * 4;
 
@@ -360,10 +366,23 @@ export class MapRenderer {
           uy + tile >= view.top - margin &&
           uy <= view.bottom + margin
         ) {
-          drawUnit(ctx, unit.unitTypeId, faction.color, ux, uy, tile);
+          const selected = Boolean(selectedUnitIds && selectedUnitIds.has(unit.id));
+          drawUnit(ctx, unit.unitTypeId, faction.color, ux, uy, tile, selected);
         }
       }
     }
+  }
+
+  _drawSelectionBox(ctx, box) {
+    if (!box) return;
+    ctx.save();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.fillStyle = 'rgba(80, 200, 120, 0.12)';
+    ctx.strokeStyle = 'rgba(120, 255, 160, 0.95)';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(box.x, box.y, box.width, box.height);
+    ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.width, box.height);
+    ctx.restore();
   }
 
   // -------------------------------------------------------------------------
@@ -584,13 +603,25 @@ function drawWorker(ctx, color, px, py, tile) {
   drawCircle(ctx, cx, cy - body * 0.38, body * 0.3);
 }
 
-function drawUnit(ctx, unitTypeId, factionColor, px, py, tile) {
+function drawUnit(ctx, unitTypeId, factionColor, px, py, tile, selected = false) {
   const visual = GameConfig.unitVisuals?.[unitTypeId] || {};
   const color = visual.color || factionColor;
   const shape = visual.shape || 'melee';
   const cx = px + tile * 0.5;
   const cy = py + tile * 0.56;
   const size = tile * 0.24;
+
+  if (selected) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(140, 255, 170, 0.98)';
+    ctx.lineWidth = Math.max(1.2, tile * 0.05);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + size * 0.85, size * 1.35, size * 0.62, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(120, 255, 160, 0.12)';
+    ctx.fill();
+    ctx.restore();
+  }
 
   // Bayangan dan cincin warna kerajaan agar pemilik mudah dikenali.
   ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
