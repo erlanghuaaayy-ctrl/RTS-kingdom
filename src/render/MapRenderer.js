@@ -15,13 +15,14 @@ const BUILDING_TYPES = new Map(GameConfig.buildings.map((type) => [type.id, type
 const KINGDOMS_BY_ID = new Map(GameConfig.kingdoms.map((kingdom) => [kingdom.id, kingdom]));
 
 export class MapRenderer {
-  constructor(canvas, { map, buildingSystem, factions, workerSystem, unitProductionSystem }) {
+  constructor(canvas, { map, buildingSystem, factions, workerSystem, unitProductionSystem, combatSystem }) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.map = map;
     this.buildingSystem = buildingSystem;
     this.workerSystem = workerSystem;
     this.unitProductionSystem = unitProductionSystem || null;
+    this.combatSystem = combatSystem || null;
     this.factions = Array.isArray(factions) ? factions : [];
     this.factionById = new Map(this.factions.map((faction) => [faction.id, faction]));
     this.tileSize = map.tileSize || GameConfig.tileSize;
@@ -110,6 +111,7 @@ export class MapRenderer {
     this._drawBuildings(ctx, view);
     this._drawWorkers(ctx, view);
     this._drawUnits(ctx, view, selectedUnitIds);
+    this._drawHealthBars(ctx, view);
 
     ctx.strokeStyle = 'rgba(6, 9, 7, 0.7)';
     ctx.lineWidth = Math.max(2, 6 / camera.zoom);
@@ -420,6 +422,53 @@ export class MapRenderer {
     }
 
     ctx.restore();
+  }
+
+  _drawHealthBars(ctx, view) {
+    if (!this.combatSystem) return;
+
+    const tile = this.tileSize;
+    const margin = tile * 4;
+
+    const bars = this.combatSystem.getHealthBars();
+    if (!bars || bars.length === 0) return;
+
+    for (const bar of bars) {
+      const wx = bar.px * tile;
+      const wy = bar.py * tile;
+
+      // Culling
+      if (
+        wx + tile < view.left - margin ||
+        wx > view.right + margin ||
+        wy + tile < view.top - margin ||
+        wy > view.bottom + margin
+      ) {
+        continue;
+      }
+
+      const ratio = bar.maxHp > 0 ? Math.min(1, Math.max(0, bar.hp / bar.maxHp)) : 0;
+      if (ratio >= 1) continue; // HP penuh tidak ditampilkan
+
+      // Bar HP tipis di atas unit/bangunan.
+      const barWidth = tile * 0.8;
+      const barHeight = Math.max(2, tile * 0.08);
+      const barX = wx + (tile - barWidth) / 2;
+      const barY = wy - barHeight - 2;
+
+      // Background
+      ctx.fillStyle = GameConfig.ui.healthBarBg || '#2C2C2C';
+      ctx.fillRect(barX, barY, barWidth, barHeight);
+
+      // Foreground (merah untuk musuh, hijau untuk sendiri - kita pakai merah untuk semua terluka)
+      ctx.fillStyle = GameConfig.ui.healthBarFg || '#E74C3C';
+      ctx.fillRect(barX, barY, barWidth * ratio, barHeight);
+
+      // Border tipis
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(barX + 0.5, barY + 0.5, barWidth - 1, barHeight - 1);
+    }
   }
 }
 

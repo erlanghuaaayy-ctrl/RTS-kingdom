@@ -262,7 +262,10 @@ function createWorker(id, x, y, factionId, homeX, homeY) {
     gatherTimer: 0,
     farmTimer: 0,
     targetResourceId: null,
-    searchCooldown: 0
+    searchCooldown: 0,
+    // Pertempuran (GDD Bagian 19 usulan): warga HP 50, tidak menyerang.
+    hp: 50,
+    maxHp: 50
   };
 }
 

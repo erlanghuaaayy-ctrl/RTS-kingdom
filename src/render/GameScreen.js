@@ -10,6 +10,7 @@ import { createGameSession } from '../core/GameSession.js';
 import { createGameLoop } from '../core/GameLoop.js';
 import { CameraController } from './CameraController.js';
 import { MapRenderer } from './MapRenderer.js';
+import { CombatSystem } from '../core/CombatSystem.js';
 
 const RESOURCE_ORDER = [
   { key: 'wood', label: 'Kayu' },
@@ -100,7 +101,8 @@ export class GameScreen {
       workerSystem,
       citizenProductionSystem,
       unitProductionSystem,
-      troopCommandSystem
+      troopCommandSystem,
+      combatSystem
     } = this.session;
     this.map = map;
     this.player = player;
@@ -109,6 +111,7 @@ export class GameScreen {
     this.citizenProductionSystem = citizenProductionSystem;
     this.unitProductionSystem = unitProductionSystem;
     this.troopCommandSystem = troopCommandSystem;
+    this.combatSystem = combatSystem;
 
     this.root.innerHTML = '';
     this.root.className = 'app';
@@ -191,6 +194,9 @@ export class GameScreen {
         if (this.troopCommandSystem) {
           this.troopCommandSystem.update(dt);
         }
+        if (this.combatSystem) {
+          this.combatSystem.update(dt);
+        }
         this.workerSystem.update(dt);
         this._requestRender();
         // Sumber daya/populasi/progres berubah saat tick; throttle agar ringan di HP.
@@ -241,6 +247,7 @@ export class GameScreen {
     this.citizenProductionSystem = null;
     this.unitProductionSystem = null;
     this.troopCommandSystem = null;
+    this.combatSystem = null;
     this.selectedUnitIds = new Set();
     this.selectionBox = null;
     this.session = null;

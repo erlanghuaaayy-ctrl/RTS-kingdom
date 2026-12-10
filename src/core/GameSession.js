@@ -10,6 +10,7 @@ import { WorkerSystem } from './WorkerSystem.js';
 import { CitizenProductionSystem } from './CitizenProductionSystem.js';
 import { UnitProductionSystem } from './UnitProductionSystem.js';
 import { TroopCommandSystem } from './TroopCommandSystem.js';
+import { CombatSystem } from './CombatSystem.js';
 import { generateGameMap } from './MapGenerator.js';
 
 export function createGameSession(setup) {
@@ -94,10 +95,19 @@ export function createGameSession(setup) {
     unitProductionSystem
   });
 
+  // Sistem pertempuran (HP, damage, kematian).
+  const combatSystem = new CombatSystem({
+    buildingSystem,
+    unitProductionSystem,
+    workerSystem,
+    storageSystem
+  });
+
   buildingSystem.onBuildingDestroyed = (buildingId) => {
     storageSystem.onBuildingDestroyed(buildingId);
     workerSystem.onBuildingDestroyed(buildingId);
     unitProductionSystem.onBuildingDestroyed(buildingId);
+    combatSystem.onBuildingDestroyed(buildingId);
   };
 
   return {
@@ -111,7 +121,8 @@ export function createGameSession(setup) {
     workerSystem,
     citizenProductionSystem,
     unitProductionSystem,
-    troopCommandSystem
+    troopCommandSystem,
+    combatSystem
   };
 }
 

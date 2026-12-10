@@ -224,6 +224,10 @@ export class UnitProductionSystem {
       const spawn = this._findSpawnPosition(building);
       if (!spawn) continue;
 
+      // HP unit dari gameConfig (GDD Bagian 19 usulan pengujian).
+      const unitStats = GameConfig.unitStats?.[entry.unitTypeId] || {};
+      const maxHp = Number.isFinite(unitStats.hp) ? unitStats.hp : 100;
+
       const unit = {
         id: this.nextUnitId++,
         factionId: entry.factionId,
@@ -244,7 +248,11 @@ export class UnitProductionSystem {
         path: null,
         pathIndex: 0,
         moveTargetX: null,
-        moveTargetY: null
+        moveTargetY: null,
+        // Pertempuran: HP dan cooldown serangan.
+        hp: maxHp,
+        maxHp: maxHp,
+        attackCooldown: 0
       };
       this.units.push(unit);
       const units = this.unitsByFaction.get(entry.factionId) || [];
@@ -269,6 +277,22 @@ export class UnitProductionSystem {
    */
   onBuildingDestroyed(buildingId) {
     this.queues.delete(buildingId);
+  }
+
+  /**
+   * Hapus unit yang mati (dipanggil CombatSystem).
+   */
+  removeUnit(unitId) {
+    const index = this.units.findIndex((u) => u.id === unitId);
+    if (index >= 0) {
+      const unit = this.units[index];
+      this.units.splice(index, 1);
+      const factionUnits = this.unitsByFaction.get(unit.factionId);
+      if (factionUnits) {
+        const fi = factionUnits.findIndex((u) => u.id === unitId);
+        if (fi >= 0) factionUnits.splice(fi, 1);
+      }
+    }
   }
 
   // -------------------------------------------------------------------------
